@@ -14,6 +14,7 @@
 ** DONE Faire la doc et le swagger
 
 * Plus tard
+** DONE Traduire l'interface : allemand, chinois, espagnol, français, portugais
 ** DONE Sous-tâches
 ** DONE Assigner une carte, avec complétion des noms
 ** DONE Corriger les problèmes prioritaires de la critique d'interface

@@ -44,8 +44,9 @@ Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau, ou collez le lien d
 |:---:|:---:|
 | <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même tableau sur un écran de téléphone"> |
 
-L'interface est en anglais, ou en français si c'est la langue du navigateur. Le thème, jour ou nuit, suit
-celui du système ; un bouton permet de choisir l'autre.
+L'interface suit la langue du navigateur : allemand, chinois simplifié, espagnol, français, portugais, et
+anglais pour toutes les autres. Le thème, jour ou nuit, suit celui du système ; un bouton permet de choisir
+l'autre.
 
 ## Le format
 
@@ -115,7 +116,7 @@ const text = doc.getText('content')
 ### Modifier le client web
 
 La version compilée (`web/dist`) est versionnée : Node ne sert que pour changer `web/src`. Les traductions
-sont dans `web/src/i18n.js`.
+sont dans `web/src/lang`, un fichier par langue ; en ajouter une demande aussi une ligne dans `web/src/i18n.js`.
 
 ```sh
 cd web && npm install && npm run build && npm test
