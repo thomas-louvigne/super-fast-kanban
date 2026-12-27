@@ -44,7 +44,8 @@ Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau, ou collez le lien d
 |:---:|:---:|
 | <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même tableau sur un écran de téléphone"> |
 
-L'interface est en anglais, ou en français si c'est la langue du navigateur.
+L'interface est en anglais, ou en français si c'est la langue du navigateur. Le thème, jour ou nuit, suit
+celui du système ; un bouton permet de choisir l'autre.
 
 ## Le format
 

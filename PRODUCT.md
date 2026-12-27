@@ -36,7 +36,7 @@ Sharing without an account: one link per document, a generated name on arrival, 
 
 ## Brand Commitments
 
-Working name: super-fast-kanban. The interface is in English with a French translation, chosen from the browser language. The logo is a masked wombat with a cape, rushing forward, on the purple disc and with the coral ribbon shared by Mince-mail and Orgamnesia.
+Working name: super-fast-kanban. The interface is in English with a French translation, chosen from the browser language. The logo is a masked wombat with a cape, rushing forward, on the purple disc and with the coral ribbon shared by Mince-mail and Orgamnesia. The interface takes its purple from the logo, in a day and a night theme.
 
 ## Evidence on Hand
 

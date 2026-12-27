@@ -25,6 +25,28 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 })
 
+// Day or night: the system's choice, unless the button was used to get the other one.
+const systemNight = matchMedia('(prefers-color-scheme: dark)')
+const systemTheme = () => (systemNight.matches ? 'dark' : 'light')
+function showTheme() {
+  const theme = localStorage.theme ?? systemTheme()
+  document.documentElement.dataset.theme = theme
+  for (const button of document.querySelectorAll('.theme')) {
+    button.title = button.ariaLabel = theme === 'dark' ? t('Day theme') : t('Night theme')
+  }
+}
+for (const button of document.querySelectorAll('.theme')) {
+  button.onclick = () => {
+    const other = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+    if (other === systemTheme()) delete localStorage.theme
+    else localStorage.theme = other
+    showTheme()
+  }
+}
+systemNight.onchange = showTheme
+addEventListener('storage', showTheme)
+showTheme()
+
 const TEMPLATE = `# ${t('New board')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
 const slug = location.pathname.slice(1)
 
