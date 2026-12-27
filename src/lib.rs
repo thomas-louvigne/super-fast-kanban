@@ -83,7 +83,7 @@ impl App {
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "fast-kanban", description = "Collaborative markdown and org-mode documents."),
+    info(title = "super-fast-kanban", description = "Collaborative markdown and org-mode documents."),
     modifiers(&TokenAuth)
 )]
 struct ApiDoc;

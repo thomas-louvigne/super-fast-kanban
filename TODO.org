@@ -1,4 +1,4 @@
-#+TITLE: fast-kanban
+#+TITLE: super-fast-kanban
 #+TODO: TODO DOING | DONE
 
 * V1 : serveur collaboratif

@@ -1,6 +1,6 @@
 <img src="web/logo.svg" alt="Un wombat qui tient un tableau de cartes, un ruban à l'oreille" width="160">
 
-# Fast-Kanban
+# Super-Fast-Kanban
 
 **Un kanban à plusieurs, sans compte, dans un simple fichier texte.**
 
@@ -23,8 +23,8 @@ Créez un tableau, envoyez son lien : chacun le modifie en direct, depuis le tab
 Il faut [Rust](https://rustup.rs) 1.89 ou plus récent. Node n'est pas nécessaire.
 
 ```sh
-git clone https://github.com/thomas-louvigne/fast-kanban.git
-cd fast-kanban
+git clone https://github.com/thomas-louvigne/super-fast-kanban.git
+cd super-fast-kanban
 cargo run --release
 ```
 

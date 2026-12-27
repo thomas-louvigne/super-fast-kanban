@@ -1,5 +1,5 @@
 use clap::Parser;
-use fast_kanban::{config::Config, serve};
+use super_fast_kanban::{config::Config, serve};
 use futures_util::{SinkExt, StreamExt};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};

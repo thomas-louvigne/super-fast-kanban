@@ -677,7 +677,7 @@ function open(format, me) {
     const { title, columns } = format === 'md' ? parse(text.toString()) : { columns: [] }
     $('title').firstChild.disabled = format !== 'md'
     $('title').firstChild.textContent = title || t('Untitled')
-    document.title = `${title || t('Untitled')} · fast-kanban`
+    document.title = `${title || t('Untitled')} · super-fast-kanban`
     $('add-column').hidden = format !== 'md'
     $('hint').textContent = format !== 'md'
       ? t('The board only reads markdown for now. Edit this org-mode file in the text.')

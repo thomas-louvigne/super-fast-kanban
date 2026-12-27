@@ -1,5 +1,5 @@
 use clap::Parser;
-use fast_kanban::{config::Config, serve};
+use super_fast_kanban::{config::Config, serve};
 use tokio::{net::TcpListener, signal};
 
 #[tokio::main]

@@ -1,6 +1,6 @@
 // English is the source language; its text is the key of each translation.
 export const FR = {
-  'Fast-Kanban': 'Fast-Kanban',
+  'Super-Fast-Kanban': 'Super-Fast-Kanban',
   'A kanban in a text file': 'Un kanban dans un fichier texte',
   'Create a board, share its link, edit it together. No account needed.':
     'Créez un tableau, partagez son lien, modifiez-le à plusieurs. Aucun compte nécessaire.',
