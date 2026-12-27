@@ -29,7 +29,7 @@ Sharing without an account: one link per document, a generated name on arrival, 
 - No login or password, ever. Names are generated, kept between visits and editable.
 - Offline edits must merge when the connection returns.
 - Columns are `## Heading`, cards are `- [ ] title`. Only the title is required; the indented description, subtasks (indented `- [ ]` lines) and assignees (`@name` or `@[full name]` ending the title) are optional.
-- Suggested assignees are the people who opened that board, never those of other boards.
+- Suggested assignees are the people who opened that board, never those of other boards. A renamed person's cards follow, on each board when they next open it.
 - Org-mode files are editable as text; their board is not built yet.
 - Cards and columns can be edited, renamed and deleted from the board. Reordering columns happens in the text.
 - Later: merging edits made to files outside the server, editor plugins, version history.

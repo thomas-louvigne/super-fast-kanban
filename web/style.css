@@ -52,8 +52,8 @@ header {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-#title { font-size: 1.1rem; min-width: 0; max-width: 40ch; }
-#title .rename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#title { display: flex; font-size: 1.1rem; min-width: 0; max-width: 40ch; }
+#title .rename { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rename { padding: 2px 4px; margin-left: -4px; border-color: transparent; background: none; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .rename:disabled { opacity: 1; }
 #status { flex: 1; color: var(--muted); font-size: .87rem; }
@@ -157,7 +157,7 @@ header {
 .editor textarea { field-sizing: content; min-height: 4.5em; max-height: 40vh; resize: vertical; }
 .editor form div { display: flex; gap: 8px; }
 
-#menu {
+#menu, #users {
   position: fixed;
   inset: auto;
   min-width: 200px;
@@ -171,6 +171,11 @@ header {
   color: inherit;
   box-shadow: 0 6px 20px rgb(0 0 0 / .2);
 }
+#users ul { padding: 4px 8px; list-style: none; }
+#users li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+#users i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+#users span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#users small { flex: none; color: var(--muted); font-size: .8rem; }
 #menu button { display: block; width: 100%; padding: 8px 10px; border-color: transparent; text-align: left; overflow-wrap: anywhere; }
 #menu button:hover, #menu button:focus { background: var(--ground); }
 

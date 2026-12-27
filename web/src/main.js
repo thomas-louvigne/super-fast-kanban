@@ -121,7 +121,36 @@ function open(format, me) {
     return [...new Set([...online().map(user => user.name), ...assigned, ...people.keys()])]
   }
   const colorOf = name => people.get(name) ?? online().find(user => user.name === name)?.color ?? ''
-  const register = () => { if (people.get(me.name) !== me.color) people.set(me.name, me.color) }
+  // The name this browser last had on this board: its cards follow a change
+  // made here, or on another board since the last visit.
+  const NAME = 'name:' + slug
+  function followName() {
+    const old = localStorage[NAME]
+    doc.transact(() => {
+      if (old && old !== me.name) {
+        people.delete(old)
+        const src = text.toString()
+        // Last first, so that offsets stay valid.
+        for (const card of parse(src).columns.flatMap(c => c.cards).reverse()) {
+          if (!card.people.includes(old)) continue
+          const renamed = card.people.map(name => (name === old ? me.name : name))
+          for (const { at, remove, insert } of rewrite(src, card, { people: renamed })) {
+            text.delete(at, remove)
+            text.insert(at, insert)
+          }
+        }
+      }
+      if (people.get(me.name) !== me.color) people.set(me.name, me.color)
+    })
+    localStorage[NAME] = me.name
+  }
+  // Another tab changed the name: without this, this one would change it back.
+  addEventListener('storage', event => {
+    if (event.key !== NAME || !event.newValue) return
+    me = { ...me, name: event.newValue }
+    announce(me)
+    $('name').value = me.name
+  })
 
   const announce = user =>
     awareness.setLocalStateField('user', { name: user.name, color: user.color, colorLight: user.color + '40' })
@@ -134,23 +163,10 @@ function open(format, me) {
     try {
       const res = await fetch('/api/me', json('PUT', { name: $('name').value }))
       if (!res.ok) throw res
-      const old = me.name
       me = await res.json()
       announce(me)
-      doc.transact(() => {
-        people.delete(old)
-        register()
-        // Tasks follow their assignee. Last first, so that offsets stay valid.
-        const src = text.toString()
-        for (const card of parse(src).columns.flatMap(c => c.cards).reverse()) {
-          if (!card.people.includes(old)) continue
-          const renamed = card.people.map(name => (name === old ? me.name : name))
-          for (const { at, remove, insert } of rewrite(src, card, { people: renamed })) {
-            text.delete(at, remove)
-            text.insert(at, insert)
-          }
-        }
-      })
+      if (provider.synced) followName()
+      flash(t('Name changed'))
     } catch {
       flash(t('Your name could not be changed.'))
     }
@@ -158,6 +174,7 @@ function open(format, me) {
   }
 
   awareness.on('change', () => {
+    drawUsers()
     const others = new Map()
     for (const [id, { user }] of awareness.getStates()) {
       if (id !== doc.clientID && user?.name) others.set(user.name + user.color, user)
@@ -284,6 +301,31 @@ function open(format, me) {
     view.focus()
   }
 
+  function place(popover, button) {
+    const box = button.getBoundingClientRect(), { offsetWidth, offsetHeight } = popover
+    popover.style.left = `${Math.max(8, box.right - offsetWidth)}px`
+    popover.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
+  }
+
+  function drawUsers() {
+    if (!$('users').matches(':popover-open')) return
+    const here = new Set(online().map(user => user.name))
+    const cards = parse(text.toString()).columns.flatMap(c => c.cards)
+    const names = knownPeople().sort((a, b) => here.has(b) - here.has(a) || a.localeCompare(b))
+    $('users').replaceChildren(el('ul', {}, ...names.map(name => {
+      const dot = el('i')
+      dot.style.background = colorOf(name)
+      const count = cards.filter(card => card.people.includes(name)).length
+      const facts = [name === me.name && t('You'), here.has(name) && t('Online'), count && t('Cards: {}', count)]
+      return el('li', {}, dot, el('span', { textContent: name }), el('small', { textContent: facts.filter(Boolean).join(' · ') }))
+    })))
+  }
+  $('users').ontoggle = event => {
+    if (event.newState !== 'open') return
+    drawUsers()
+    place($('users'), $('show-users'))
+  }
+
   /** One menu for the whole page, filled when it opens. */
   function menuButton(label, items) {
     const button = el('button', { className: 'more', type: 'button', ariaLabel: t('Actions: {}', label) },
@@ -296,9 +338,7 @@ function open(format, me) {
         return entry
       }))
       menu.showPopover()
-      const box = button.getBoundingClientRect(), { offsetWidth, offsetHeight } = menu
-      menu.style.left = `${Math.max(8, box.right - offsetWidth)}px`
-      menu.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
+      place(menu, button)
       menu.firstChild.focus()
     }
     return button
@@ -610,6 +650,7 @@ function open(format, me) {
   function draw() {
     // Redrawing would cancel a drag in progress; `ondragend` catches up.
     if (dragged) return
+    drawUsers()
     const { title, columns } = format === 'md' ? parse(text.toString()) : { columns: [] }
     $('title').firstChild.disabled = format !== 'md'
     $('title').firstChild.textContent = title || t('Untitled')
@@ -681,7 +722,7 @@ function open(format, me) {
   })
   people.observe(schedule)
   provider.on('sync', synced => {
-    if (synced) register()
+    if (synced) followName()
     schedule()
   })
   local.on('synced', schedule)
