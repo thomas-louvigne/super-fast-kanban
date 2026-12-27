@@ -69,6 +69,7 @@ header {
 #text { min-height: 0; background: var(--panel); }
 #app[data-view=both] #text { border-right: 1px solid var(--line); }
 #text .cm-editor { height: 100%; }
+#app[data-view=text] #text .cm-content { max-width: 80ch; margin: 0 auto; }
 
 #board:focus { outline: none; }
 #board { display: flex; align-items: flex-start; gap: 12px; padding: 16px; overflow: auto; }
