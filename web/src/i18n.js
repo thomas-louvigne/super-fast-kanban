@@ -1,0 +1,74 @@
+// English is the source language; its text is the key of each translation.
+export const FR = {
+  'A kanban in a text file': 'Un kanban dans un fichier texte',
+  'Create a board, share its link, edit it together. No account needed.':
+    'Créez un tableau, partagez son lien, modifiez-le à plusieurs. Aucun compte nécessaire.',
+  'Create a board': 'Créer un tableau',
+  'People online': 'Personnes connectées',
+  'Your name': 'Votre nom',
+  'Copy link': 'Copier le lien',
+  'View': 'Affichage',
+  'Board': 'Tableau',
+  'Text': 'Texte',
+  'New column': 'Nouvelle colonne',
+  'New board': 'Nouveau tableau',
+  'To do': 'À faire',
+  'First card': 'Première carte',
+  'In progress': 'En cours',
+  'Done': 'Terminé',
+  'Too many boards created in a row. Try again in a minute.':
+    'Trop de tableaux créés à la suite. Réessayez dans une minute.',
+  'The server could not create the board. Try again later.':
+    'Le serveur n’a pas pu créer le tableau. Réessayez plus tard.',
+  'Server unreachable. Check your connection and try again.':
+    'Serveur injoignable. Vérifiez votre connexion et réessayez.',
+  'This board does not exist. Check the link, or create a new board.':
+    'Ce tableau n’existe pas. Vérifiez le lien, ou créez un nouveau tableau.',
+  'The board could not be opened. Reload the page in a moment.':
+    'Le tableau n’a pas pu être ouvert. Rechargez la page dans un instant.',
+  'Server unreachable. Check your connection and reload the page.':
+    'Serveur injoignable. Vérifiez votre connexion et rechargez la page.',
+  'Board text': 'Texte du tableau',
+  'Your name could not be changed.': 'Le nom n’a pas pu être changé.',
+  'Online': 'En ligne',
+  'Board full: your latest additions are not shared. Delete some text.':
+    'Tableau plein : vos derniers ajouts ne sont pas partagés. Supprimez du texte.',
+  'Offline: your changes will be sent when you reconnect':
+    'Hors ligne : vos modifications seront envoyées à la reconnexion',
+  'Connecting…': 'Connexion…',
+  'Link copied': 'Lien copié',
+  'Cannot copy here: copy the address from your browser':
+    'Copie impossible ici : copiez l’adresse du navigateur',
+  'Edit in the text': 'Modifier dans le texte',
+  'Untitled': 'Sans titre',
+  'Done: {}': 'Terminé : {}',
+  'Move: {}': 'Déplacer : {}',
+  'Move…': 'Déplacer…',
+  'Add a card': 'Ajouter une carte',
+  'Add a card to {}': 'Ajouter une carte dans {}',
+  'The board only reads markdown for now. Edit this org-mode file in the text.':
+    'Le tableau ne lit que le markdown pour l’instant. Ce fichier org-mode se modifie dans le texte.',
+  'Add a column here, or write “## To do” in the text.':
+    'Ajoutez une colonne ici, ou écrivez « ## À faire » dans le texte.',
+  'Loading…': 'Chargement…',
+}
+
+const french = globalThis.navigator?.language?.startsWith('fr')
+
+export const t = (text, value) => {
+  const found = (french && FR[text]) || text
+  // A function, because `$` is special in a replacement string.
+  return value === undefined ? found : found.replace('{}', () => value)
+}
+
+/** Translates the static page, before anything is drawn in it. */
+export function translatePage() {
+  if (!french) return
+  document.documentElement.lang = 'fr'
+  for (const node of document.querySelectorAll('body *')) {
+    for (const name of ['aria-label', 'placeholder']) {
+      if (node.hasAttribute(name)) node.setAttribute(name, t(node.getAttribute(name)))
+    }
+    if (!node.children.length && node.textContent) node.textContent = t(node.textContent)
+  }
+}

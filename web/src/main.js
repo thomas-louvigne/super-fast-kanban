@@ -8,6 +8,9 @@ import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
 import { append, move, parse } from './board.js'
+import { t, translatePage } from './i18n.js'
+
+translatePage()
 
 const $ = id => document.getElementById(id)
 const el = (tag, props, ...children) => {
@@ -21,7 +24,7 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 })
 
-const TEMPLATE = '# Nouveau tableau\n\n## À faire\n\n- [ ] Première carte\n\n## En cours\n\n## Terminé\n'
+const TEMPLATE = `# ${t('New board')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
 const slug = location.pathname.slice(1)
 
 $('create').onclick = async () => {
@@ -30,10 +33,10 @@ $('create').onclick = async () => {
     const res = await fetch('/api/docs', json('POST', { content: TEMPLATE }))
     if (res.ok) return location.assign('/' + (await res.json()).slug)
     $('home-message').textContent = res.status === 429
-      ? 'Trop de tableaux créés à la suite. Réessayez dans une minute.'
-      : 'Le serveur n’a pas pu créer le tableau. Réessayez plus tard.'
+      ? t('Too many boards created in a row. Try again in a minute.')
+      : t('The server could not create the board. Try again later.')
   } catch {
-    $('home-message').textContent = 'Serveur injoignable. Vérifiez votre connexion et réessayez.'
+    $('home-message').textContent = t('Server unreachable. Check your connection and try again.')
   }
   $('create').disabled = false
 }
@@ -47,11 +50,11 @@ if (!slug) home()
 else {
   try {
     const [doc, me] = await Promise.all([fetch('/api/docs/' + slug), fetch('/api/me')])
-    if (doc.status === 404) home('Ce tableau n’existe pas. Vérifiez le lien, ou créez un nouveau tableau.')
-    else if (!doc.ok || !me.ok) home('Le tableau n’a pas pu être ouvert. Rechargez la page dans un instant.')
+    if (doc.status === 404) home(t('This board does not exist. Check the link, or create a new board.'))
+    else if (!doc.ok || !me.ok) home(t('The board could not be opened. Reload the page in a moment.'))
     else open((await doc.json()).format, await me.json())
   } catch {
-    home('Serveur injoignable. Vérifiez votre connexion et rechargez la page.')
+    home(t('Server unreachable. Check your connection and reload the page.'))
   }
 }
 
@@ -76,7 +79,7 @@ function open(format, me) {
       keymap.of([...yUndoManagerKeymap, ...defaultKeymap]),
       drawSelection(),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ 'aria-label': 'Texte du tableau' }),
+      EditorView.contentAttributes.of({ 'aria-label': t('Board text') }),
       format === 'md' ? markdown() : [],
       syntaxHighlighting(HighlightStyle.define([
         { tag: tags.heading, fontWeight: '700' },
@@ -114,7 +117,7 @@ function open(format, me) {
       me = await res.json()
       announce(me)
     } catch {
-      flash('Le nom n’a pas pu être changé.')
+      flash(t('Your name could not be changed.'))
     }
     $('name').value = me.name
   }
@@ -136,9 +139,9 @@ function open(format, me) {
     const online = provider.wsconnected
     $('status').className = online ? '' : 'warn'
     $('status').textContent = message || (
-      online ? 'En ligne'
-        : full ? 'Tableau plein : vos derniers ajouts ne sont pas partagés. Supprimez du texte.'
-          : 'Hors ligne : vos modifications seront envoyées à la reconnexion')
+      online ? t('Online')
+        : full ? t('Board full: your latest additions are not shared. Delete some text.')
+          : t('Offline: your changes will be sent when you reconnect'))
   }
   const flash = textContent => {
     message = textContent
@@ -148,14 +151,14 @@ function open(format, me) {
   }
   provider.on('connection-close', event => { full = event?.code === 1009 })
   provider.on('status', status)
-  $('status').textContent = 'Connexion…'
+  $('status').textContent = t('Connecting…')
 
   $('share').onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.href)
-      flash('Lien copié')
+      flash(t('Link copied'))
     } catch {
-      flash('Copie impossible ici : copiez l’adresse du navigateur')
+      flash(t('Cannot copy here: copy the address from your browser'))
     }
   }
 
@@ -224,13 +227,13 @@ function open(format, me) {
 
   function drawCard(card, column, columns) {
     const { pos } = card
-    const name = el('span', { className: 'name', role: 'button', tabIndex: 0, title: 'Modifier dans le texte' },
-      card.title || 'Sans titre')
+    const name = el('span', { className: 'name', role: 'button', tabIndex: 0, title: t('Edit in the text') },
+      card.title || t('Untitled'))
     name.onclick = () => goTo(pos)
     name.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(pos) }
     }
-    const done = el('input', { type: 'checkbox', checked: card.done, ariaLabel: `Terminé : ${card.title}` })
+    const done = el('input', { type: 'checkbox', checked: card.done, ariaLabel: t('Done: {}', card.title) })
     done.onchange = () => {
       const now = current().card(pos)
       if (now) edit([{ at: now.start + 3, remove: 1, insert: done.checked ? 'x' : ' ' }])
@@ -240,8 +243,8 @@ function open(format, me) {
     item.pos = pos
     if (card.body) item.append(el('p', { textContent: card.body }))
     if (columns.length > 1) {
-      const target = el('select', { ariaLabel: `Déplacer : ${card.title}` },
-        el('option', { textContent: 'Déplacer…', value: '' }),
+      const target = el('select', { ariaLabel: t('Move: {}', card.title) },
+        el('option', { textContent: t('Move…'), value: '' }),
         ...columns.map((c, i) => el('option', { textContent: c.name, value: i, disabled: c === column })))
       target.onchange = () => moveCard(pos, columns[target.value].pos)
       item.append(target)
@@ -267,7 +270,7 @@ function open(format, me) {
 
   function drawColumn(node, column, columns) {
     if (!node) {
-      const input = el('input', { placeholder: 'Ajouter une carte', autocomplete: 'off' })
+      const input = el('input', { placeholder: t('Add a card'), autocomplete: 'off' })
       const form = el('form', {}, input)
       node = el('section', { className: 'column' }, el('h2'), el('ul', { className: 'cards' }), form)
       form.onsubmit = e => {
@@ -298,7 +301,7 @@ function open(format, me) {
     }
     node.pos = column.pos
     node.querySelector('h2').replaceChildren(column.name, el('span', { textContent: column.cards.length }))
-    node.querySelector('form input').ariaLabel = `Ajouter une carte dans ${column.name}`
+    node.querySelector('form input').ariaLabel = t('Add a card to {}', column.name)
     node.querySelector('.cards').replaceChildren(...column.cards.map(c => drawCard(c, column, columns)))
     return node
   }
@@ -307,14 +310,14 @@ function open(format, me) {
     // Redrawing would cancel a drag in progress; `ondragend` catches up.
     if (dragged) return
     const { title, columns } = format === 'md' ? parse(text.toString()) : { columns: [] }
-    $('title').textContent = title || 'Sans titre'
-    document.title = `${title || 'Sans titre'} · fast-kanban`
+    $('title').textContent = title || t('Untitled')
+    document.title = `${title || t('Untitled')} · fast-kanban`
     $('add-column').hidden = format !== 'md'
     $('hint').textContent = format !== 'md'
-      ? 'Le tableau ne lit que le markdown pour l’instant. Ce fichier org-mode se modifie dans le texte.'
+      ? t('The board only reads markdown for now. Edit this org-mode file in the text.')
       : columns.length ? ''
-        : provider.synced || text.length ? 'Ajoutez une colonne ici, ou écrivez « ## À faire » dans le texte.'
-          : 'Chargement…'
+        : provider.synced || text.length ? t('Add a column here, or write “## To do” in the text.')
+          : t('Loading…')
     for (const item of columns.flatMap(c => [c, ...c.cards])) {
       item.pos = position(item.start)
       item.key = key(item.pos)

@@ -45,6 +45,9 @@ apparaître en double ; si l'une la modifie pendant que l'autre la déplace, la 
 
 ## Modifier le client web
 
+L'interface est en anglais, ou en français si c'est la langue du navigateur. Les traductions sont dans
+`web/src/i18n.js`.
+
 Le résultat de la compilation (`web/dist`) est versionné : Node ne sert que pour changer `web/src`.
 
 ```sh

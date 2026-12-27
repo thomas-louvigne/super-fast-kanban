@@ -12,16 +12,16 @@ use std::{
 };
 
 const ANIMALS: [&str; 32] = [
-    "Renard", "Loup", "Hibou", "Castor", "Lynx", "Ours", "Panda", "Koala", "Tigre", "Lion",
-    "Faucon", "Dauphin", "Blaireau", "Cerf", "Chamois", "Corbeau", "Hérisson", "Lapin", "Lézard",
-    "Manchot", "Morse", "Narval", "Phoque", "Pélican", "Raton", "Requin", "Sanglier", "Toucan",
-    "Écureuil", "Bison", "Chat", "Caméléon",
+    "Fox", "Wolf", "Owl", "Beaver", "Lynx", "Bear", "Panda", "Koala", "Tiger", "Lion", "Falcon",
+    "Dolphin", "Badger", "Deer", "Chamois", "Raven", "Hedgehog", "Rabbit", "Lizard", "Penguin",
+    "Walrus", "Narwhal", "Seal", "Pelican", "Raccoon", "Shark", "Boar", "Toucan", "Squirrel",
+    "Bison", "Cat", "Chameleon",
 ];
 const ADJECTIVES: [&str; 32] = [
-    "Bleu", "Rouge", "Vert", "Doré", "Argenté", "Violet", "Rapide", "Calme", "Joyeux", "Curieux",
-    "Malin", "Discret", "Vaillant", "Rêveur", "Agile", "Sage", "Hardi", "Paisible", "Pensif",
-    "Lunaire", "Solaire", "Boréal", "Polaire", "Sauvage", "Gourmand", "Bavard", "Espiègle",
-    "Loyal", "Tranquille", "Intrépide", "Mystérieux", "Élégant",
+    "Blue", "Red", "Green", "Golden", "Silver", "Violet", "Swift", "Calm", "Joyful", "Curious",
+    "Clever", "Discreet", "Valiant", "Dreamy", "Agile", "Wise", "Bold", "Peaceful", "Pensive",
+    "Lunar", "Solar", "Boreal", "Polar", "Wild", "Hungry", "Chatty", "Playful", "Loyal", "Quiet",
+    "Fearless", "Mysterious", "Elegant",
 ];
 const COLORS: [&str; 8] = [
     "#c2410c", "#a16207", "#15803d", "#0f766e", "#0369a1", "#4338ca", "#7e22ce", "#be185d",
@@ -55,7 +55,7 @@ impl Token {
 
 #[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
 pub struct User {
-    #[schema(example = "Renard Bleu")]
+    #[schema(example = "Blue Fox")]
     pub name: String,
     #[schema(example = "#0369a1")]
     pub color: String,
@@ -89,7 +89,7 @@ impl Users {
         let custom = self.names.read().unwrap().get(token.as_str()).cloned();
         User {
             name: custom.unwrap_or_else(|| {
-                format!("{} {}", ANIMALS[token.byte(0) % 32], ADJECTIVES[token.byte(1) % 32])
+                format!("{} {}", ADJECTIVES[token.byte(1) % 32], ANIMALS[token.byte(0) % 32])
             }),
             color: COLORS[token.byte(2) % 8].to_owned(),
         }

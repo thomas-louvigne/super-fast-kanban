@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,28 +11,28 @@
 </head>
 <body>
 <main id="home" hidden>
-  <h1>Un kanban dans un fichier texte</h1>
-  <p id="home-message">Créez un tableau, partagez son lien, modifiez-le à plusieurs. Aucun compte nécessaire.</p>
-  <button id="create" class="primary">Créer un tableau</button>
+  <h1>A kanban in a text file</h1>
+  <p id="home-message">Create a board, share its link, edit it together. No account needed.</p>
+  <button id="create" class="primary">Create a board</button>
 </main>
 <div id="app" data-view="board" hidden>
   <header>
     <h1 id="title"></h1>
     <p id="status" role="status"></p>
-    <ul id="people" aria-label="Personnes connectées"></ul>
-    <form id="me"><input id="name" aria-label="Votre nom" maxlength="40" autocomplete="off" required></form>
-    <button id="share">Copier le lien</button>
-    <div id="views" role="group" aria-label="Affichage">
-      <button data-view="board">Tableau</button><button data-view="text">Texte</button>
+    <ul id="people" aria-label="People online"></ul>
+    <form id="me"><input id="name" aria-label="Your name" maxlength="40" autocomplete="off" required></form>
+    <button id="share">Copy link</button>
+    <div id="views" role="group" aria-label="View">
+      <button data-view="board">Board</button><button data-view="text">Text</button>
     </div>
   </header>
-  <section id="text" aria-label="Texte"></section>
-  <main id="board" aria-label="Tableau">
+  <section id="text" aria-label="Text"></section>
+  <main id="board" aria-label="Board">
     <p id="hint"></p>
     <div id="columns"></div>
-    <form id="add-column"><input aria-label="Nouvelle colonne" placeholder="Nouvelle colonne" autocomplete="off"></form>
+    <form id="add-column"><input aria-label="New column" placeholder="New column" autocomplete="off"></form>
   </main>
 </div>
-<noscript>fast-kanban a besoin de JavaScript.</noscript>
+<noscript>fast-kanban needs JavaScript.</noscript>
 </body>
 </html>
