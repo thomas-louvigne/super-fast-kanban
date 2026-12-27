@@ -8,7 +8,7 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
-import { addTask, append, mention, move, parse, patch, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, parse, patch, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
 
 translatePage()
@@ -394,9 +394,18 @@ function open(format, me) {
       redraw()
     }
     input.onfocus = redraw
-    input.onchange = add
+    // Not added on leaving: the new name would push Save away from the pointer. Saving adds it.
     input.onkeydown = e => {
-      if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.metaKey || !input.value.trim()) return
+      const typed = input.value.trim().replace(/^@/, '')
+      if (e.isComposing || e.ctrlKey || e.metaKey || !typed) return
+      if (e.key === 'Tab' && !e.shiftKey) {
+        const best = bestName(knownPeople().filter(name => !picked.includes(name)), typed)
+        // Once complete, Tab moves on as usual.
+        if (!best || best === input.value) return
+        e.preventDefault()
+        input.value = best
+      }
+      if (e.key !== 'Enter') return
       e.preventDefault()
       add()
     }

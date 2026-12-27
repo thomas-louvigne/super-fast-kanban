@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addTask, append, mention, move, parse, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, parse, rewrite } from './board.js'
 
 const apply = (src, edits) =>
   edits.reduce((s, e) => s.slice(0, e.at) + e.insert + s.slice(e.at + e.remove), src)
@@ -119,5 +119,12 @@ test('add a subtask', () => {
     const after = parse(apply(src, [addTask(src, cards[0], 'neuf')])).columns
     assert.equal(after[0].cards[0].tasks.at(-1).title, 'neuf')
     assert.equal(after[0].cards.length, cards.length)
+  }
+})
+
+test('best name: beginning, then any word, then anywhere', () => {
+  const names = ['Calm Lizard', 'Élodie', 'Zoé Martin', 'Lizard King']
+  for (const [typed, best] of [['zo', 'Zoé Martin'], ['ZOÉ', 'Zoé Martin'], ['el', 'Élodie'], ['liz', 'Lizard King'], ['mar', 'Zoé Martin'], ['odi', 'Élodie'], ['x', undefined]]) {
+    assert.equal(bestName(names, typed), best, typed)
   }
 })

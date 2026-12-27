@@ -16,6 +16,15 @@ function readTitle(raw, at) {
 
 export const mention = name => (/^[^\s@[\]]+$/.test(name) ? `@${name}` : `@[${name.replace(/[[\]]/g, '')}]`)
 
+/** The name that best completes what was typed, ignoring case and accents. */
+export function bestName(names, typed) {
+  const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const start = plain(typed)
+  return names.find(n => plain(n).startsWith(start))
+    ?? names.find(n => plain(n).split(/\s+/).some(word => word.startsWith(start)))
+    ?? names.find(n => plain(n).includes(start))
+}
+
 export function parse(src) {
   const board = { title: '', titleAt: 0, columns: [] }
   let column = null, card = null, fenced = '', start = 0, owners = []
