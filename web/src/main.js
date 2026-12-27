@@ -493,20 +493,20 @@ function open(format, me) {
         if (now) edit([{ at: now.start, remove: now.end - now.start, insert: '' }], t('Card deleted'))
       }],
     ])
-    const item = el('li', { className: card.done ? 'card done' : 'card', draggable: true }, done, name, more)
+    const bubbles = el('ul', { className: 'bubbles', ariaLabel: t('Assigned to') }, ...card.people.map(person => {
+      const initials = person.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase()
+      const bubble = el('li', {}, el('span', { role: 'img', ariaLabel: person, textContent: initials }))
+      bubble.dataset.name = person
+      bubble.style.background = colorOf(person)
+      return bubble
+    }))
+    const item = el('li', { className: card.done ? 'card done' : 'card', draggable: true }, done, name, bubbles, more)
     item.dataset.key = card.key
     item.pos = pos
     if (card.body) item.append(el('p', { textContent: card.body }))
     if (card.tasks.length) {
       const count = `${card.tasks.filter(task => task.done).length}/${card.tasks.length}`
       item.append(el('div', { className: 'progress', textContent: t('Subtasks: {}', count) }), drawTasks(card.tasks))
-    }
-    if (card.people.length) {
-      item.append(el('ul', { className: 'people', ariaLabel: t('Assigned to') }, ...card.people.map(person => {
-        const dot = el('i')
-        dot.style.background = colorOf(person)
-        return el('li', {}, dot, person)
-      })))
     }
     item.ondragstart = e => {
       dragged = pos

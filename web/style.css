@@ -84,7 +84,7 @@ header {
 .cards.drop-end { box-shadow: 0 2px 0 var(--accent); }
 .card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 4px 8px;
   margin-bottom: 8px;
   padding: 10px;
@@ -99,8 +99,8 @@ header {
 .card > input[type=checkbox] { width: 16px; height: 16px; margin: 3px 0 0; padding: 0; }
 .card .name { align-self: start; overflow-wrap: anywhere; border-radius: 2px; cursor: pointer; }
 .card.done .name { color: var(--muted); text-decoration: line-through; }
-.card p { grid-column: 2; color: var(--muted); font-size: .87rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.card > ul, .card .progress { grid-column: 2 / -1; }
+.card p { grid-column: 2 / -1; color: var(--muted); font-size: .87rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card > .tasks, .card .progress { grid-column: 2 / -1; }
 .card > input:not([type=checkbox]) { grid-column: 2 / -1; width: 100%; height: auto; margin: 0; padding: 4px 8px; font-size: .93rem; }
 .progress { color: var(--muted); font-size: .87rem; font-variant-numeric: tabular-nums; }
 .tasks { padding: 0; list-style: none; font-size: .93rem; }
@@ -113,8 +113,40 @@ header {
 .tasks .more { margin: 0 -4px 0 0; }
 .people { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0; list-style: none; font-size: .87rem; }
 .people:empty { display: none; }
-.card .people li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.people i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.bubbles { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 88px; padding: 0 0 0 6px; list-style: none; }
+.bubbles li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -2px 0 0 -6px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: #51605b;
+  color: #fff;
+  font-size: .69rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: default;
+}
+.bubbles li:hover { z-index: 1; }
+.bubbles li:hover::after {
+  content: attr(data-name) / "";
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: 200px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: .8rem;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
 .people button { padding: 2px 8px; }
 .people button::after { content: " ×" / ""; }
 .more { display: grid; place-items: center; width: 32px; height: 28px; margin: -3px -4px 0 0; padding: 0; border-color: transparent; background: none; color: var(--muted); }
