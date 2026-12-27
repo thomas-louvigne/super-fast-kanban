@@ -3,11 +3,22 @@
 
 const HEADING = /^(##?)\s+(.*?)\s*$/
 const CARD = /^[-*+] \[([ xX])\]\s?(.*)$/
+const TASK = /^(\s+)[-*+] \[([ xX])\]\s?(.*)$/
+const PEOPLE = /(?:\s+@(?:\[[^\]]+\]|[^\s@[\]]+))+$/
 const FENCE = /^\s*(```|~~~)/
+
+/** Assignees are the `@name` or `@[full name]` ending a title. */
+function readTitle(raw, at) {
+  const found = raw.match(PEOPLE)?.[0] ?? ''
+  const people = [...found.matchAll(/@(?:\[([^\]]+)\]|(\S+))/g)].map(m => m[1] ?? m[2])
+  return { title: raw.slice(0, raw.length - found.length), people, rawTitle: raw, titleAt: at }
+}
+
+export const mention = name => (/^[^\s@[\]]+$/.test(name) ? `@${name}` : `@[${name.replace(/[[\]]/g, '')}]`)
 
 export function parse(src) {
   const board = { title: '', titleAt: 0, columns: [] }
-  let column = null, card = null, fenced = '', start = 0
+  let column = null, card = null, fenced = '', start = 0, owners = []
   for (const raw of src.split(/(?<=\n)/)) {
     const end = start + raw.length
     const line = raw.trimEnd()
@@ -27,17 +38,38 @@ export function parse(src) {
       }
     } else if (column && line) {
       if (item) {
-        const titleAt = start + line.length - item[2].length
-        card = { start, end, done: item[1] !== ' ', title: item[2], titleAt, bodyAt: end, body: '' }
+        owners = []
+        card = {
+          start, end, done: item[1] !== ' ', bodyAt: end, body: '', tasks: [], notes: '', taskLines: '',
+          ...readTitle(item[2], start + line.length - item[2].length),
+        }
         column.cards.push(card)
       } else if (card && indented) {
         card.end = end
-        card.body = dedent(src.slice(card.bodyAt, end))
+        const task = !fenced && !FENCE.test(line) && line.match(TASK)
+        const depth = line.match(/^\s*/)[0].length
+        // Deeper lines belong to the subtasks above them.
+        owners = owners.filter(t => t.indent.length < depth)
+        for (const owner of owners) owner.end = end
+        if (task) {
+          const from = start + task[1].length
+          const found = { start: from, lineAt: start, end, indent: task[1], done: task[2] !== ' ', title: task[3] }
+          found.titleAt = start + line.length - task[3].length
+          card.tasks.push(found)
+          owners.push(found)
+        }
+        if (owners.length) card.taskLines += raw
+        else {
+          card.notes += raw
+          card.body = dedent(card.notes)
+        }
       } else {
         card = null
       }
       column.end = end
       column.prose = !card
+    } else if (card && !owners.length) {
+      card.notes += raw
     }
     start = end
   }
@@ -68,20 +100,31 @@ export function patch(at, old, next) {
   }
 }
 
-/** Changes the title and the description of a card; `undefined` keeps one. */
-export function rewrite(src, card, title, body) {
+const lines = text => (text && !text.endsWith('\n') ? text + '\n' : text)
+
+/** Changes the title, assignees and description of a card, keeping what is left out. */
+export function rewrite(src, card, { title, people, body }) {
   const edits = []
   if (body !== undefined) {
     const old = src.slice(card.bodyAt, card.end), indent = indentOf(old)
-    let block = body.trimEnd().split('\n').map(l => (l.trim() ? indent + l.trimEnd() : '') + '\n').join('')
-    if (!body.trim()) block = ''
-    else if (src[card.bodyAt - 1] !== '\n') block = '\n' + block
+    const notes = body.trim()
+      ? body.trimEnd().split('\n').map(l => (l.trim() ? indent + l.trimEnd() : '') + '\n').join('')
+      : ''
+    let block = notes + lines(card.taskLines)
+    if (block && src[card.bodyAt - 1] !== '\n') block = '\n' + block
     edits.push(patch(card.bodyAt, old, block))
   }
-  if (title !== undefined) {
-    edits.push(patch(card.titleAt, card.title, (src[card.titleAt - 1] === ']' ? ' ' : '') + title))
+  if (title !== undefined || people) {
+    const next = [title ?? card.title, ...(people ?? card.people).map(mention)].join(' ')
+    edits.push(patch(card.titleAt, card.rawTitle, (src[card.titleAt - 1] === ']' ? ' ' : '') + next))
   }
   return edits
+}
+
+export function addTask(src, card, title) {
+  const indent = card.tasks[0]?.indent ?? indentOf(src.slice(card.bodyAt, card.end))
+  const gap = src[card.end - 1] === '\n' ? '' : '\n'
+  return { at: card.end, remove: 0, insert: `${gap}${indent}- [ ] ${title}\n` }
 }
 
 /** Inserts lines at the end of a column. */

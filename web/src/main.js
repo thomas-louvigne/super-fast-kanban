@@ -1,3 +1,4 @@
+import { autocompletion } from '@codemirror/autocomplete'
 import { defaultKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -7,7 +8,7 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
-import { append, move, parse, patch, rewrite } from './board.js'
+import { addTask, append, mention, move, parse, patch, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
 
 translatePage()
@@ -65,6 +66,8 @@ function open(format, me) {
   const local = new IndexeddbPersistence(slug, doc)
   const provider = new WebsocketProvider(location.origin.replace(/^http/, 'ws'), slug, doc)
   const { awareness } = provider
+  // Name -> color of everyone who opened this board, offered as assignees.
+  const people = doc.getMap('people')
   $('app').hidden = false
 
   // --- Text editor
@@ -97,11 +100,28 @@ function open(format, me) {
         '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
           { background: 'color-mix(in srgb, var(--accent) 25%, transparent)' },
       }),
+      autocompletion({
+        override: [context => {
+          const word = context.matchBefore(/(?<=\s)@[^\s@[\]]*/)
+          if (!word) return null
+          // The name being typed already reads as an assignee: do not offer it.
+          const names = knownPeople().map(mention).filter(name => name !== word.text)
+          return { from: word.from, options: names.map(label => ({ label })) }
+        }],
+      }),
       yCollab(text, awareness, { undoManager }),
     ],
   })
 
   // --- People and connection
+
+  const online = () => [...awareness.getStates().values()].map(state => state.user).filter(user => user?.name)
+  const knownPeople = () => {
+    const assigned = parse(text.toString()).columns.flatMap(c => c.cards).flatMap(c => c.people)
+    return [...new Set([...online().map(user => user.name), ...assigned, ...people.keys()])]
+  }
+  const colorOf = name => people.get(name) ?? online().find(user => user.name === name)?.color ?? ''
+  const register = () => { if (people.get(me.name) !== me.color) people.set(me.name, me.color) }
 
   const announce = user =>
     awareness.setLocalStateField('user', { name: user.name, color: user.color, colorLight: user.color + '40' })
@@ -114,8 +134,23 @@ function open(format, me) {
     try {
       const res = await fetch('/api/me', json('PUT', { name: $('name').value }))
       if (!res.ok) throw res
+      const old = me.name
       me = await res.json()
       announce(me)
+      doc.transact(() => {
+        people.delete(old)
+        register()
+        // Tasks follow their assignee. Last first, so that offsets stay valid.
+        const src = text.toString()
+        for (const card of parse(src).columns.flatMap(c => c.cards).reverse()) {
+          if (!card.people.includes(old)) continue
+          const renamed = card.people.map(name => (name === old ? me.name : name))
+          for (const { at, remove, insert } of rewrite(src, card, { people: renamed })) {
+            text.delete(at, remove)
+            text.insert(at, insert)
+          }
+        }
+      })
     } catch {
       flash(t('Your name could not be changed.'))
     }
@@ -193,6 +228,7 @@ function open(format, me) {
       board,
       column: pos => find(columns, pos),
       card: pos => find(columns.flatMap(c => c.cards), pos),
+      task: pos => find(columns.flatMap(c => c.cards).flatMap(c => c.tasks), pos),
     }
   }
   const edit = (edits, message) => {
@@ -223,7 +259,7 @@ function open(format, me) {
     e.preventDefault()
   })
 
-  let dragged = null, drop = null, focusNext = null, editing = null
+  let dragged = null, drop = null, focusNext = null, editing = null, adding = null
 
   function moveCard(cardPos, columnPos, beforePos) {
     const now = current()
@@ -297,16 +333,49 @@ function open(format, me) {
     input.select()
   }
 
-  function editCard(pos) {
+  /** A field completing known names, and the names picked so far. */
+  function peopleField(names) {
+    const picked = [...names]
+    const input = el('input', { placeholder: t('Assign to…'), ariaLabel: t('Assign to…'), autocomplete: 'off' })
+    input.setAttribute('list', 'names')
+    const chips = el('ul', { className: 'people' })
+    const redraw = () => {
+      chips.replaceChildren(...picked.map(name => {
+        const remove = el('button', { type: 'button', textContent: name, ariaLabel: t('Remove {}', name) })
+        remove.onclick = () => { picked.splice(picked.indexOf(name), 1); redraw(); input.focus() }
+        return el('li', {}, remove)
+      }))
+      $('names').replaceChildren(...knownPeople().filter(n => !picked.includes(n)).map(value => el('option', { value })))
+    }
+    const add = () => {
+      const name = input.value.trim().replace(/^@/, '').replace(/[[\]]/g, '')
+      if (name && !picked.includes(name)) picked.push(name)
+      input.value = ''
+      redraw()
+    }
+    input.onfocus = redraw
+    input.onchange = add
+    input.onkeydown = e => {
+      if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.metaKey || !input.value.trim()) return
+      e.preventDefault()
+      add()
+    }
+    redraw()
+    return { nodes: [chips, input], input, value: () => { add(); return picked } }
+  }
+
+  function editCard(pos, assign = false) {
     editing?.save()
     const card = current().card(pos)
     if (!card) return
     const title = el('input', { value: card.title, ariaLabel: t('Title'), required: true, autocomplete: 'off' })
     const body = el('textarea', { value: card.body, ariaLabel: t('Description'), placeholder: t('Description') })
+    const assignees = peopleField(card.people)
+    const tasks = el('div')
     const cancel = el('button', { type: 'button', textContent: t('Cancel') })
-    const form = el('form', { className: 'editor' }, title, body,
+    const form = el('form', {}, title, body, ...assignees.nodes,
       el('div', {}, el('button', { className: 'primary', textContent: t('Save') }), cancel))
-    const node = el('li', {}, form)
+    const node = el('li', { className: 'editor' }, form, tasks)
     node.dataset.key = key(pos)
     const close = () => {
       editing = null
@@ -316,15 +385,19 @@ function open(format, me) {
     const save = () => {
       const now = current(), target = now.card(pos), name = title.value.trim()
       const column = now.column(editing.column) ?? parse(now.src).columns[0]
+      const names = assignees.value()
       if (target) {
         // Only what was changed here, to keep what others did meanwhile.
-        const edits = rewrite(now.src, target,
-          name && name !== card.title ? name : undefined,
-          body.value.trimEnd() !== card.body ? body.value : undefined)
+        const edits = rewrite(now.src, target, {
+          title: name && name !== card.title ? name : undefined,
+          people: names.join('\n') !== card.people.join('\n') ? names : undefined,
+          body: body.value.trimEnd() !== card.body ? body.value : undefined,
+        })
         if (edits.length) edit(edits, t('Card changed'))
       } else if (column) {
-        const block = `- [${card.done ? 'x' : ' '}] ${name || card.title}\n`
-        const [{ insert }] = rewrite(block, { bodyAt: block.length, end: block.length }, undefined, body.value)
+        const block = `- [${card.done ? 'x' : ' '}] ${[name || card.title, ...names.map(mention)].join(' ')}\n`
+        const empty = { bodyAt: block.length, end: block.length, taskLines: card.taskLines }
+        const [{ insert }] = rewrite(block, empty, { body: body.value })
         edit([append(now.src, column, block + insert)], t('Card added'))
       }
       close()
@@ -337,9 +410,61 @@ function open(format, me) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit()
     }
     const home = parse(text.toString()).columns.findLast(c => c.start < card.start)
-    editing = { key: key(pos), node, save, column: position(home.start), lost: false }
+    editing = { key: key(pos), node, tasks, save, column: position(home.start), lost: false }
     draw()
-    title.focus()
+    ;(assign ? assignees.input : title).focus()
+  }
+
+  /** Opens a field under the subtasks; it stays open to add several. */
+  function startAdding(pos) {
+    const node = el('input', { placeholder: t('Add a subtask'), ariaLabel: t('Add a subtask'), autocomplete: 'off' })
+    const close = () => {
+      if (adding?.node === node) adding = null
+      node.remove()
+    }
+    node.onkeydown = e => {
+      if (e.isComposing) return
+      if (e.key === 'Escape') { close(); focusNext = key(pos); draw() }
+      if (e.key !== 'Enter') return
+      const now = current(), card = now.card(pos), title = node.value.trim()
+      if (!title) return close()
+      if (!card) return
+      edit([addTask(now.src, card, title)], t('Subtask added'))
+      node.value = ''
+    }
+    // Later, since redrawing the card moves the field and blurs it.
+    node.onblur = () => setTimeout(() => { if (!node.value && document.activeElement !== node) close() }, 100)
+    adding?.node.remove()
+    adding = { key: key(pos), node }
+    ;[...document.querySelectorAll('.card')].find(c => c.dataset.key === adding.key)?.append(node)
+    node.focus()
+  }
+
+  function drawTasks(tasks) {
+    const top = Math.min(...tasks.map(task => task.indent.length))
+    return el('ul', { className: 'tasks' }, ...tasks.map(({ pos, title, done, indent }) => {
+      const box = el('input', { type: 'checkbox', checked: done, ariaLabel: t('Done: {}', title) })
+      box.onchange = () => {
+        const now = current().task(pos)
+        if (now) edit([{ at: now.start + 3, remove: 1, insert: box.checked ? 'x' : ' ' }], t('Subtask changed'))
+      }
+      const name = el('button', { className: 'rename', type: 'button', textContent: title || t('Untitled') })
+      const holder = el('span', {}, name)
+      const start = name.onclick = () => rename(holder, t('Rename'), title, next => {
+        const now = current().task(pos)
+        if (now) edit([patch(now.titleAt, now.title, next)], t('Subtask changed'))
+      })
+      const more = menuButton(title, () => [
+        [t('Rename'), start],
+        [t('Delete'), () => {
+          const now = current().task(pos)
+          if (now) edit([{ at: now.lineAt, remove: now.end - now.lineAt, insert: '' }], t('Subtask deleted'))
+        }],
+      ])
+      const item = el('li', { className: done ? 'done' : '' }, box, holder, more)
+      item.style.marginLeft = `${Math.min(indent.length - top, 8) * 6}px`
+      return item
+    }))
   }
 
   function drawCard(card) {
@@ -356,6 +481,8 @@ function open(format, me) {
     }
     const more = menuButton(card.title, () => [
       [t('Edit'), () => editCard(pos)],
+      [t('Assign…'), () => editCard(pos, true)],
+      [t('Add a subtask'), () => startAdding(pos)],
       ...parse(text.toString()).columns
         .map(c => ({ name: c.name, pos: position(c.start) }))
         .filter(c => key(c.pos) !== item.closest('.column').dataset.key)
@@ -370,6 +497,17 @@ function open(format, me) {
     item.dataset.key = card.key
     item.pos = pos
     if (card.body) item.append(el('p', { textContent: card.body }))
+    if (card.tasks.length) {
+      const count = `${card.tasks.filter(task => task.done).length}/${card.tasks.length}`
+      item.append(el('div', { className: 'progress', textContent: t('Subtasks: {}', count) }), drawTasks(card.tasks))
+    }
+    if (card.people.length) {
+      item.append(el('ul', { className: 'people', ariaLabel: t('Assigned to') }, ...card.people.map(person => {
+        const dot = el('i')
+        dot.style.background = colorOf(person)
+        return el('li', {}, dot, person)
+      })))
+    }
     item.ondragstart = e => {
       dragged = pos
       e.dataTransfer.effectAllowed = 'move'
@@ -452,8 +590,15 @@ function open(format, me) {
     const list = node.querySelector('.cards')
     const old = new Map([...list.children].map(n => [n.dataset.key, n]))
     const cards = column.cards.map(card => {
-      if (card.key === editing?.key) return editing.node
-      const look = JSON.stringify([card.title, card.body, card.done])
+      const tasks = card.tasks.map(task => [key(task.pos), task.title, task.done, task.indent])
+      if (card.key === editing?.key) {
+        // The form is left alone; subtasks under it stay live.
+        const look = JSON.stringify(tasks)
+        if (editing.look !== look) editing.tasks.replaceChildren(...(tasks.length ? [drawTasks(card.tasks)] : []))
+        editing.look = look
+        return editing.node
+      }
+      const look = JSON.stringify([card.title, card.body, card.done, tasks, card.people.map(p => [p, colorOf(p)])])
       const kept = old.get(card.key)
       return kept?.look === look ? kept : Object.assign(drawCard(card), { look })
     })
@@ -478,6 +623,7 @@ function open(format, me) {
     for (const item of columns.flatMap(c => [c, ...c.cards])) {
       item.pos = position(item.start)
       item.key = key(item.pos)
+      for (const task of item.tasks ?? []) task.pos = position(task.start)
     }
     if (editing && !editing.lost && !columns.some(c => c.cards.some(k => k.key === editing.key))) {
       editing.lost = true
@@ -485,7 +631,8 @@ function open(format, me) {
       flash(t('Someone moved or deleted this card. Saving will add it again.'))
     }
 
-    const active = document.activeElement
+    const active = document.activeElement, taskRow = active.closest('.tasks li')
+    const rank = taskRow && [...taskRow.parentNode.children].indexOf(taskRow)
     const focusKey = focusNext ?? active.closest('.card')?.dataset.key
     const selector = active.matches('.card input') ? 'input' : active.matches('.card .more') ? '.more' : '.name'
     const inBoard = focusNext || $('columns').contains(active)
@@ -493,9 +640,15 @@ function open(format, me) {
     // By identity, never by rank: a draft must stay in its own column.
     const old = new Map([...$('columns').children].map(n => [n.dataset.key, n]))
     sync($('columns'), columns.map(column => drawColumn(old.get(column.key), column)))
+    if (adding) {
+      const home = [...document.querySelectorAll('.card')].find(c => c.dataset.key === adding.key)
+      if (home && adding.node.parentNode !== home) home.append(adding.node)
+      if (active === adding.node) return adding.node.focus()
+    }
     if (!inBoard || (active !== document.body && active.isConnected)) return
     const target = [...document.querySelectorAll('.card')].find(c => c.dataset.key === focusKey)
-    ;(target?.querySelector(selector) ?? $('board')).focus()
+    const row = target?.querySelectorAll('.tasks li')[rank ?? -1]
+    ;((row ?? target)?.querySelector(row && selector === '.name' ? '.rename' : selector) ?? $('board')).focus()
   }
 
   $('title').firstChild.onclick = () => {
@@ -526,7 +679,11 @@ function open(format, me) {
     if (event.transaction.local && event.transaction.origin !== BOARD) flash('')
     schedule()
   })
-  provider.on('sync', schedule)
+  people.observe(schedule)
+  provider.on('sync', synced => {
+    if (synced) register()
+    schedule()
+  })
   local.on('synced', schedule)
   draw()
 }

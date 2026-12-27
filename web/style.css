@@ -96,15 +96,34 @@ header {
 .card:hover { border-color: var(--accent); }
 .card.dragged { opacity: .45; }
 .card.drop-before { box-shadow: 0 -6px 0 -3px var(--accent); }
-.card input { width: 16px; height: 16px; margin: 3px 0 0; padding: 0; }
+.card > input[type=checkbox] { width: 16px; height: 16px; margin: 3px 0 0; padding: 0; }
 .card .name { align-self: start; overflow-wrap: anywhere; border-radius: 2px; cursor: pointer; }
 .card.done .name { color: var(--muted); text-decoration: line-through; }
 .card p { grid-column: 2; color: var(--muted); font-size: .87rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card > ul, .card .progress { grid-column: 2 / -1; }
+.card > input:not([type=checkbox]) { grid-column: 2 / -1; width: 100%; height: auto; margin: 0; padding: 4px 8px; font-size: .93rem; }
+.progress { color: var(--muted); font-size: .87rem; font-variant-numeric: tabular-nums; }
+.tasks { padding: 0; list-style: none; font-size: .93rem; }
+.tasks li { display: flex; align-items: flex-start; gap: 6px; }
+.tasks li > span { flex: 1; min-width: 0; }
+.tasks li > input:not([type=checkbox]) { flex: 1; min-width: 0; padding: 1px 4px; }
+.tasks input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 5px 0 0; }
+.tasks .rename { margin: 0; font-weight: 400; }
+.tasks .done .rename { color: var(--muted); text-decoration: line-through; }
+.tasks .more { margin: 0 -4px 0 0; }
+.people { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0; list-style: none; font-size: .87rem; }
+.people:empty { display: none; }
+.card .people li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.people i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.people button { padding: 2px 8px; }
+.people button::after { content: " ×" / ""; }
 .more { display: grid; place-items: center; width: 32px; height: 28px; margin: -3px -4px 0 0; padding: 0; border-color: transparent; background: none; color: var(--muted); }
-.editor { display: grid; gap: 8px; margin-bottom: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); }
-.editor input, .editor textarea { width: 100%; }
+.editor form { display: grid; gap: 8px; }
+.editor .tasks { margin-top: 8px; }
+.editor { margin-bottom: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); }
+.editor form input, .editor textarea { width: 100%; }
 .editor textarea { field-sizing: content; min-height: 4.5em; max-height: 40vh; resize: vertical; }
-.editor div { display: flex; gap: 8px; }
+.editor form div { display: flex; gap: 8px; }
 
 #menu {
   position: fixed;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { append, move, parse, rewrite } from './board.js'
+import { addTask, append, mention, move, parse, rewrite } from './board.js'
 
 const apply = (src, edits) =>
   edits.reduce((s, e) => s.slice(0, e.at) + e.insert + s.slice(e.at + e.remove), src)
@@ -71,13 +71,53 @@ test('rewrite changes one card and nothing else', () => {
     for (const [i, card] of cards.entries()) {
       for (const title of [undefined, 'neuf', '🎉', 'a 🎊']) {
         for (const body of bodies) {
-          const out = apply(src, rewrite(src, card, title, body))
+          const out = apply(src, rewrite(src, card, { title, body }))
           assert.deepEqual(parse(out).columns.map(c => c.name), parse(src).columns.map(c => c.name))
           const want = cards.map(c => [c.title, c.body])
-          want[i] = [title ?? card.title, body ?? card.body]
+          // Subtasks typed in a description stop being part of it.
+          want[i] = [title ?? card.title, (body ?? card.body).replace('  - [ ] imbriqué\n', '')]
           assert.deepEqual(parse(out).columns.flatMap(c => c.cards).map(c => [c.title, c.body]), want)
         }
       }
     }
+  }
+})
+
+const TASKS = `## A
+- [ ] carte @Zoé @[Clever Owl]
+  note
+  - [ ] un
+    précision
+    - [x] sous un
+  - [x] deux
+  \`\`\`
+  - [ ] code
+  \`\`\`
+- [ ] demander à @Bob son avis, ou a@b.fr
+`
+
+test('subtasks and assignees', () => {
+  const [card, other] = parse(TASKS).columns[0].cards
+  assert.deepEqual([card.title, card.people], ['carte', ['Zoé', 'Clever Owl']])
+  assert.deepEqual([other.title, other.people], ['demander à @Bob son avis, ou a@b.fr', []])
+  assert.deepEqual(card.tasks.map(t => [t.title, t.done]), [['un', false], ['sous un', true], ['deux', true]])
+  assert.equal(card.body, 'note\n```\n- [ ] code\n```')
+  assert.equal(TASKS.slice(card.tasks[0].lineAt, card.tasks[0].end), '  - [ ] un\n    précision\n    - [x] sous un\n')
+
+  const people = ['Zoé', 'Jean Paul', 'a]b', 'x@y']
+  const out = apply(TASKS, rewrite(TASKS, card, { people, body: 'neuf' }))
+  const [changed] = parse(out).columns[0].cards
+  assert.deepEqual([changed.title, changed.people], ['carte', ['Zoé', 'Jean Paul', 'ab', 'x@y']])
+  assert.equal(changed.body, 'neuf')
+  assert.deepEqual(changed.tasks.map(t => t.title), ['un', 'sous un', 'deux'])
+  assert.equal(mention('Zoé'), '@Zoé')
+})
+
+test('add a subtask', () => {
+  for (const src of [TASKS, '## A\n- [ ] x', '## A\n- [ ] x\n\n- [ ] y\n', '## A\n- [ ] x\n\t- [ ] t\n## B\n']) {
+    const { cards } = parse(src).columns[0]
+    const after = parse(apply(src, [addTask(src, cards[0], 'neuf')])).columns
+    assert.equal(after[0].cards[0].tasks.at(-1).title, 'neuf')
+    assert.equal(after[0].cards.length, cards.length)
   }
 })

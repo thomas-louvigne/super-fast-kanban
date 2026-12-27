@@ -35,8 +35,13 @@ Toute personne qui a le lien peut lire et modifier le document.
 
 - [ ] une carte
       sa description, en retrait
-- [x] une carte terminée
+- [x] une carte terminée @Zoé @[Jean Paul]
+  - [ ] une sous-tâche
+  - [x] une autre, terminée
 ```
+
+Les `@noms` en fin de titre sont les personnes assignées. Ceux proposés en complétion sont les personnes
+passées sur ce tableau, retenues dans la `Y.Map` partagée `people` (nom → couleur), hors du texte.
 
 Le tableau et le texte sont deux vues du même fichier ; tout se modifie depuis l'une ou l'autre,
 sauf l'ordre des colonnes, qui se change dans le texte. Les fichiers org-mode s'éditent en texte
