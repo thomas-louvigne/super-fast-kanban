@@ -8,7 +8,7 @@ export const FR = {
   'Or open a board with its link or code, such as abc1-def2-ghi3':
     'Ou ouvrez un tableau avec son lien ou son code, comme abc1-def2-ghi3',
   'Open': 'Ouvrir',
-  'Developers': 'Développeurs',
+  'Swagger / API': 'Swagger / API',
   'GitHub': 'GitHub',
   'This is not a board link. It ends with a code such as abc1-def2-ghi3.':
     'Ce n’est pas un lien de tableau. Il se termine par un code comme abc1-def2-ghi3.',

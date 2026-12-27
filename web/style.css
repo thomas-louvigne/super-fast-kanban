@@ -19,19 +19,19 @@
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button, input, textarea { font: inherit; color: inherit; }
-button, .button, input, textarea {
+button, input, textarea {
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--card);
 }
 button { cursor: pointer; }
-button:hover, .button:hover { border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
 button:disabled { opacity: .6; cursor: default; }
 input::placeholder { color: var(--muted); opacity: 1; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-#home { max-width: 34rem; margin: 0 auto; padding: 8vh 24px 24px; }
+#home { max-width: 52rem; margin: 0 auto; padding: 8vh 24px 24px; }
 #home img { display: block; margin: 0 auto 16px; }
 #home h1 { font-size: clamp(2.75rem, 13vw, 4.5rem); line-height: 1.05; letter-spacing: -.03em; }
 #home h2 { margin-top: 8px; font-size: 1.35rem; line-height: 1.25; }
@@ -39,8 +39,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #open { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
 #open label { flex-basis: 100%; text-wrap: balance; color: var(--muted); }
 #open input { flex: 1; min-width: 0; }
-#home nav { display: flex; gap: 8px; margin-top: 48px; }
-#home .button { color: inherit; text-decoration: none; }
+#home nav { display: flex; gap: 20px; margin-top: 48px; }
+#home a { color: var(--accent); }
 
 #app {
   height: 100dvh;
