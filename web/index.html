@@ -11,9 +11,19 @@
 </head>
 <body>
 <main id="home" hidden>
-  <h1>A kanban in a text file</h1>
+  <h1>Fast-Kanban</h1>
+  <h2>A kanban in a text file</h2>
   <p id="home-message">Create a board, share its link, edit it together. No account needed.</p>
   <button id="create" class="primary">Create a board</button>
+  <form id="open">
+    <label for="link">Or open a board with its link or code, such as abc1-def2-ghi3</label>
+    <input id="link" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <button>Open</button>
+  </form>
+  <nav>
+    <a class="button" href="/swagger">Developers</a>
+    <a class="button" href="https://github.com/thomas-louvigne/fast-kanban">GitHub</a>
+  </nav>
 </main>
 <div id="app" data-view="board" hidden>
   <header>

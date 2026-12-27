@@ -26,7 +26,7 @@ cd fast-kanban
 cargo run --release
 ```
 
-Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau.
+Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau, ou collez le lien d'un tableau existant.
 
 ## Le tableau
 

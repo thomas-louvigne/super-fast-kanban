@@ -8,7 +8,7 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
-import { addTask, append, bestName, mention, move, parse, patch, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, parse, patch, readSlug, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
 
 translatePage()
@@ -42,6 +42,15 @@ $('create').onclick = async () => {
   $('create').disabled = false
 }
 
+$('link').oninput = () => $('link').setCustomValidity('')
+$('open').onsubmit = event => {
+  event.preventDefault()
+  const slug = readSlug($('link').value)
+  if (slug) return location.assign('/' + slug)
+  $('link').setCustomValidity(t('This is not a board link. It ends with a code such as abc1-def2-ghi3.'))
+  $('link').reportValidity()
+}
+
 function home(message) {
   if (message) $('home-message').textContent = message
   $('home').hidden = false
@@ -51,7 +60,10 @@ if (!slug) home()
 else {
   try {
     const [doc, me] = await Promise.all([fetch('/api/docs/' + slug), fetch('/api/me')])
-    if (doc.status === 404) home(t('This board does not exist. Check the link, or create a new board.'))
+    if (doc.status === 404) {
+      $('link').value = slug
+      home(t('This board does not exist. Check the link, or create a new board.'))
+    }
     else if (!doc.ok || !me.ok) home(t('The board could not be opened. Reload the page in a moment.'))
     else open((await doc.json()).format, await me.json())
   } catch {

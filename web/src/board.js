@@ -16,6 +16,10 @@ function readTitle(raw, at) {
 
 export const mention = name => (/^[^\s@[\]]+$/.test(name) ? `@${name}` : `@[${name.replace(/[[\]]/g, '')}]`)
 
+/** The board code in a pasted link, or typed alone. */
+export const readSlug = link =>
+  link.trim().toLowerCase().match(/(?:^|\/)([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\/?(?:[?#].*)?$/)?.[1]
+
 /** The name that best completes what was typed, ignoring case and accents. */
 export function bestName(names, typed) {
   const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

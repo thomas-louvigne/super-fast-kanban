@@ -1,9 +1,17 @@
 // English is the source language; its text is the key of each translation.
 export const FR = {
+  'Fast-Kanban': 'Fast-Kanban',
   'A kanban in a text file': 'Un kanban dans un fichier texte',
   'Create a board, share its link, edit it together. No account needed.':
     'Créez un tableau, partagez son lien, modifiez-le à plusieurs. Aucun compte nécessaire.',
   'Create a board': 'Créer un tableau',
+  'Or open a board with its link or code, such as abc1-def2-ghi3':
+    'Ou ouvrez un tableau avec son lien ou son code, comme abc1-def2-ghi3',
+  'Open': 'Ouvrir',
+  'Developers': 'Développeurs',
+  'GitHub': 'GitHub',
+  'This is not a board link. It ends with a code such as abc1-def2-ghi3.':
+    'Ce n’est pas un lien de tableau. Il se termine par un code comme abc1-def2-ghi3.',
   'People online': 'Personnes connectées',
   'Your name': 'Votre nom',
   'Users': 'Utilisateurs',

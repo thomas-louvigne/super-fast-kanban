@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addTask, append, bestName, mention, move, parse, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, parse, readSlug, rewrite } from './board.js'
 
 const apply = (src, edits) =>
   edits.reduce((s, e) => s.slice(0, e.at) + e.insert + s.slice(e.at + e.remove), src)
@@ -127,4 +127,12 @@ test('best name: beginning, then any word, then anywhere', () => {
   for (const [typed, best] of [['zo', 'Zoé Martin'], ['ZOÉ', 'Zoé Martin'], ['el', 'Élodie'], ['liz', 'Lizard King'], ['mar', 'Zoé Martin'], ['odi', 'Élodie'], ['x', undefined]]) {
     assert.equal(bestName(names, typed), best, typed)
   }
+})
+
+test('board code from a link', () => {
+  const slug = 'abc1-def2-ghi3'
+  for (const link of [slug, ` ${slug}\n`, 'ABC1-def2-GHI3', `/${slug}`, `https://k.example/${slug}`, `k.example/${slug}/?a=1#b`, `https://aaaa-bbbb-cccc.example/${slug}`]) {
+    assert.equal(readSlug(link), slug, link)
+  }
+  for (const link of ['', 'abc1-def2', `${slug}x`, `x${slug}`, 'https://k.example/', `${slug}.example`]) assert.equal(readSlug(link), undefined, link)
 })
