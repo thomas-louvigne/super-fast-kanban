@@ -17,21 +17,24 @@
 </main>
 <div id="app" data-view="board" hidden>
   <header>
-    <h1 id="title"></h1>
+    <h1 id="title"><button class="rename"></button></h1>
     <p id="status" role="status"></p>
     <ul id="people" aria-label="People online"></ul>
     <form id="me"><input id="name" aria-label="Your name" maxlength="40" autocomplete="off" required></form>
     <button id="share">Copy link</button>
     <div id="views" role="group" aria-label="View">
-      <button data-view="board">Board</button><button data-view="text">Text</button>
+      <button data-view="board">Board</button><button data-view="text">Text</button><button data-view="both">Both</button>
     </div>
   </header>
   <section id="text" aria-label="Text"></section>
-  <main id="board" aria-label="Board">
+  <main id="board" aria-label="Board" tabindex="-1">
     <p id="hint"></p>
     <div id="columns"></div>
     <form id="add-column"><input aria-label="New column" placeholder="New column" autocomplete="off"></form>
   </main>
+  <div id="menu" popover></div>
+  <div id="toast"><p role="status"></p><button hidden>Undo</button></div>
+  <template id="more"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 6.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg></template>
 </div>
 <noscript>fast-kanban needs JavaScript.</noscript>
 </body>

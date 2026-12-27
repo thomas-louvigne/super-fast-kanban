@@ -38,7 +38,8 @@ Toute personne qui a le lien peut lire et modifier le document.
 - [x] une carte terminée
 ```
 
-Le tableau et le texte sont deux vues du même fichier. Les fichiers org-mode s'éditent en texte
+Le tableau et le texte sont deux vues du même fichier ; tout se modifie depuis l'une ou l'autre,
+sauf l'ordre des colonnes, qui se change dans le texte. Les fichiers org-mode s'éditent en texte
 seulement pour l'instant. Si deux personnes déplacent la même carte au même instant, elle peut
 apparaître en double ; si l'une la modifie pendant que l'autre la déplace, la modification peut
 être perdue.

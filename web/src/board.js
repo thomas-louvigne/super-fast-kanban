@@ -6,25 +6,33 @@ const CARD = /^[-*+] \[([ xX])\]\s?(.*)$/
 const FENCE = /^\s*(```|~~~)/
 
 export function parse(src) {
-  const board = { title: '', columns: [] }
-  let column = null, card = null, fenced = false, start = 0
+  const board = { title: '', titleAt: 0, columns: [] }
+  let column = null, card = null, fenced = '', start = 0
   for (const raw of src.split(/(?<=\n)/)) {
     const end = start + raw.length
     const line = raw.trimEnd()
+    const indented = /^\s/.test(line)
+    // A code block opened inside a card cannot outlive it.
+    if (fenced === 'card' && line && !indented) fenced = ''
     const heading = !fenced && line.match(HEADING)
     const item = !fenced && line.match(CARD)
-    if (FENCE.test(line)) fenced = !fenced
+    if (FENCE.test(line)) fenced = fenced ? '' : indented && card ? 'card' : 'column'
     if (heading) {
       card = column = null
-      if (heading[1] === '#') board.title ||= heading[2]
-      else board.columns.push(column = { name: heading[2], start, end, prose: false, cards: [] })
+      const nameAt = start + line.length - heading[2].length
+      if (heading[1] === '##') {
+        board.columns.push(column = { name: heading[2], nameAt, start, end, prose: false, cards: [] })
+      } else if (!board.title) {
+        Object.assign(board, { title: heading[2], titleAt: nameAt })
+      }
     } else if (column && line) {
       if (item) {
-        card = { start, end, done: item[1] !== ' ', title: item[2], body: '' }
+        const titleAt = start + line.length - item[2].length
+        card = { start, end, done: item[1] !== ' ', title: item[2], titleAt, bodyAt: end, body: '' }
         column.cards.push(card)
-      } else if (card && /^\s/.test(line)) {
+      } else if (card && indented) {
         card.end = end
-        card.body += (card.body && '\n') + line.trim()
+        card.body = dedent(src.slice(card.bodyAt, end))
       } else {
         card = null
       }
@@ -34,6 +42,46 @@ export function parse(src) {
     start = end
   }
   return board
+}
+
+const indentOf = block => {
+  const indents = block.split('\n').filter(l => l.trim()).map(l => l.match(/^\s*/)[0])
+  return indents.reduce((a, b) => (b.length < a.length ? b : a), indents[0] ?? '  ')
+}
+
+const dedent = block => {
+  const { length } = indentOf(block)
+  return block.split('\n').map(l => l.slice(length).trimEnd()).join('\n').trimEnd()
+}
+
+/** Turns `old`, found at `at`, into `next`, touching only what differs. */
+export function patch(at, old, next) {
+  // By code point: Yjs breaks characters whose surrogates get separated.
+  const a = [...old], b = [...next]
+  let head = 0, tail = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  while (tail < a.length - head && tail < b.length - head && a.at(-1 - tail) === b.at(-1 - tail)) tail++
+  return {
+    at: at + a.slice(0, head).join('').length,
+    remove: a.slice(head, a.length - tail).join('').length,
+    insert: b.slice(head, b.length - tail).join(''),
+  }
+}
+
+/** Changes the title and the description of a card; `undefined` keeps one. */
+export function rewrite(src, card, title, body) {
+  const edits = []
+  if (body !== undefined) {
+    const old = src.slice(card.bodyAt, card.end), indent = indentOf(old)
+    let block = body.trimEnd().split('\n').map(l => (l.trim() ? indent + l.trimEnd() : '') + '\n').join('')
+    if (!body.trim()) block = ''
+    else if (src[card.bodyAt - 1] !== '\n') block = '\n' + block
+    edits.push(patch(card.bodyAt, old, block))
+  }
+  if (title !== undefined) {
+    edits.push(patch(card.titleAt, card.title, (src[card.titleAt - 1] === ']' ? ' ' : '') + title))
+  }
+  return edits
 }
 
 /** Inserts lines at the end of a column. */

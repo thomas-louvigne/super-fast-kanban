@@ -14,6 +14,8 @@
 ** DONE Faire la doc et le swagger
 
 * Plus tard
+** DONE Corriger les problèmes prioritaires de la critique d'interface
+** TODO Traiter les constats mineurs de la critique (.impeccable/critique)
 ** TODO Fusionner les modifications de fichiers faites hors du serveur
 ** TODO Afficher le kanban des fichiers org-mode
 ** DONE Client web : édition du markdown et affichage du kanban

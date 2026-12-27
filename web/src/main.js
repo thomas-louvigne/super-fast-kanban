@@ -7,7 +7,7 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
-import { append, move, parse } from './board.js'
+import { append, move, parse, patch, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
 
 translatePage()
@@ -134,20 +134,21 @@ function open(format, me) {
     }))
   })
 
-  let message = '', full = false, timer
+  let full = false, timer
   const status = () => {
     const online = provider.wsconnected
     $('status').className = online ? '' : 'warn'
-    $('status').textContent = message || (
+    $('status').textContent = (
       online ? t('Online')
         : full ? t('Board full: your latest additions are not shared. Delete some text.')
           : t('Offline: your changes will be sent when you reconnect'))
   }
-  const flash = textContent => {
-    message = textContent
+  const flash = (message, undoable = false) => {
+    const [text, undo] = $('toast').children
+    text.textContent = message
+    undo.hidden = !undoable
     clearTimeout(timer)
-    timer = setTimeout(() => { message = ''; status() }, 4000)
-    status()
+    if (message) timer = setTimeout(flash, 10_000, '')
   }
   provider.on('connection-close', event => { full = event?.code === 1009 })
   provider.on('status', status)
@@ -165,9 +166,12 @@ function open(format, me) {
   const show = name => {
     $('app').dataset.view = name
     for (const b of $('views').children) b.ariaPressed = b.dataset.view === name
+    view.requestMeasure()
   }
-  for (const b of $('views').children) b.onclick = () => show(b.dataset.view)
-  show(format === 'md' ? 'board' : 'text')
+  for (const b of $('views').children) {
+    b.onclick = () => show(localStorage.view = b.dataset.view)
+  }
+  show(format === 'md' ? localStorage.view ?? 'board' : 'text')
 
   // --- Board
   // Elements refer to the text through a Yjs position, which follows its
@@ -177,7 +181,7 @@ function open(format, me) {
   const key = pos => JSON.stringify(pos)
   const current = () => {
     const src = text.toString()
-    const { columns } = parse(src)
+    const { columns, ...board } = parse(src)
     const find = (items, pos) => {
       const index = Y.createAbsolutePositionFromRelativePosition(pos, doc)?.index
       const item = items.find(i => i.start === index)
@@ -186,11 +190,12 @@ function open(format, me) {
     }
     return {
       src,
+      board,
       column: pos => find(columns, pos),
       card: pos => find(columns.flatMap(c => c.cards), pos),
     }
   }
-  const edit = edits => {
+  const edit = (edits, message) => {
     undoManager.stopCapturing()
     doc.transact(() => {
       for (const { at, remove, insert } of edits) {
@@ -198,9 +203,27 @@ function open(format, me) {
         if (insert) text.insert(at, insert)
       }
     }, BOARD)
+    flash(message, true)
   }
+  const undo = () => {
+    undoManager.undo()
+    flash('')
+  }
+  $('toast').querySelector('button').onclick = () => {
+    undo()
+    $('board').focus()
+  }
+  document.addEventListener('keydown', e => {
+    // Fields with some text, and the editor, have their own undo.
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.value || e.target.closest('.cm-editor')) return
+    const name = e.key.toLowerCase()
+    if (name === 'z' && !e.shiftKey) undo()
+    else if (name === 'y' || name === 'z') undoManager.redo()
+    else return
+    e.preventDefault()
+  })
 
-  let dragged = null, drop = null, focusNext = null, drawn = ''
+  let dragged = null, drop = null, focusNext = null, editing = null
 
   function moveCard(cardPos, columnPos, beforePos) {
     const now = current()
@@ -209,14 +232,14 @@ function open(format, me) {
     if (!card || !column || (beforePos && !before)) return
     const result = move(now.src, card, column, before)
     if (!result) return
-    edit(result.edits)
+    edit(result.edits, t('Card moved to {}', column.name))
     focusNext = key(position(result.start))
   }
 
   function goTo(pos) {
     const card = current().card(pos)
     if (!card) return
-    show('text')
+    if ($('app').dataset.view === 'board') show(matchMedia('(max-width: 800px)').matches ? 'text' : 'both')
     const line = view.state.doc.lineAt(card.start)
     view.dispatch({
       selection: { anchor: line.to },
@@ -225,30 +248,128 @@ function open(format, me) {
     view.focus()
   }
 
-  function drawCard(card, column, columns) {
+  /** One menu for the whole page, filled when it opens. */
+  function menuButton(label, items) {
+    const button = el('button', { className: 'more', type: 'button', ariaLabel: t('Actions: {}', label) },
+      $('more').content.cloneNode(true))
+    button.onclick = () => {
+      const menu = $('menu')
+      menu.replaceChildren(...items().map(([textContent, action]) => {
+        const entry = el('button', { textContent })
+        entry.onclick = () => { menu.hidePopover(); action() }
+        return entry
+      }))
+      menu.showPopover()
+      const box = button.getBoundingClientRect(), { offsetWidth, offsetHeight } = menu
+      menu.style.left = `${Math.max(8, box.right - offsetWidth)}px`
+      menu.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
+      menu.firstChild.focus()
+    }
+    return button
+  }
+  $('menu').onkeydown = e => {
+    const step = { ArrowDown: 'nextSibling', ArrowUp: 'previousSibling' }[e.key]
+    if (!step) return
+    e.preventDefault()
+    document.activeElement[step]?.focus()
+  }
+
+  /** Swaps a heading for a field until Enter, Escape or leaving it. */
+  function rename(heading, label, value, save) {
+    if (heading.hidden) return
+    const input = el('input', { value, ariaLabel: label, autocomplete: 'off' })
+    const close = keep => {
+      if (!input.isConnected || !heading.hidden) return
+      const focused = document.activeElement === input
+      heading.hidden = false
+      input.remove()
+      if (focused) heading.querySelector('.rename').focus()
+      const name = input.value.trim()
+      if (keep && name && name !== value) save(name)
+    }
+    input.onblur = () => close(true)
+    input.onkeydown = e => {
+      if (e.isComposing) return
+      if (e.key === 'Enter' || e.key === 'Escape') close(e.key === 'Enter')
+    }
+    heading.hidden = true
+    heading.after(input)
+    input.select()
+  }
+
+  function editCard(pos) {
+    editing?.save()
+    const card = current().card(pos)
+    if (!card) return
+    const title = el('input', { value: card.title, ariaLabel: t('Title'), required: true, autocomplete: 'off' })
+    const body = el('textarea', { value: card.body, ariaLabel: t('Description'), placeholder: t('Description') })
+    const cancel = el('button', { type: 'button', textContent: t('Cancel') })
+    const form = el('form', { className: 'editor' }, title, body,
+      el('div', {}, el('button', { className: 'primary', textContent: t('Save') }), cancel))
+    const node = el('li', {}, form)
+    node.dataset.key = key(pos)
+    const close = () => {
+      editing = null
+      focusNext = key(pos)
+      schedule()
+    }
+    const save = () => {
+      const now = current(), target = now.card(pos), name = title.value.trim()
+      const column = now.column(editing.column) ?? parse(now.src).columns[0]
+      if (target) {
+        // Only what was changed here, to keep what others did meanwhile.
+        const edits = rewrite(now.src, target,
+          name && name !== card.title ? name : undefined,
+          body.value.trimEnd() !== card.body ? body.value : undefined)
+        if (edits.length) edit(edits, t('Card changed'))
+      } else if (column) {
+        const block = `- [${card.done ? 'x' : ' '}] ${name || card.title}\n`
+        const [{ insert }] = rewrite(block, { bodyAt: block.length, end: block.length }, undefined, body.value)
+        edit([append(now.src, column, block + insert)], t('Card added'))
+      }
+      close()
+    }
+    cancel.onclick = close
+    form.onsubmit = e => { e.preventDefault(); save() }
+    form.onkeydown = e => {
+      if (e.isComposing) return
+      if (e.key === 'Escape') close()
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit()
+    }
+    const home = parse(text.toString()).columns.findLast(c => c.start < card.start)
+    editing = { key: key(pos), node, save, column: position(home.start), lost: false }
+    draw()
+    title.focus()
+  }
+
+  function drawCard(card) {
     const { pos } = card
-    const name = el('span', { className: 'name', role: 'button', tabIndex: 0, title: t('Edit in the text') },
-      card.title || t('Untitled'))
-    name.onclick = () => goTo(pos)
+    const name = el('span', { className: 'name', role: 'button', tabIndex: 0 }, card.title || t('Untitled'))
+    name.onclick = () => editCard(pos)
     name.onkeydown = e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(pos) }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editCard(pos) }
     }
     const done = el('input', { type: 'checkbox', checked: card.done, ariaLabel: t('Done: {}', card.title) })
     done.onchange = () => {
       const now = current().card(pos)
-      if (now) edit([{ at: now.start + 3, remove: 1, insert: done.checked ? 'x' : ' ' }])
+      if (now) edit([{ at: now.start + 3, remove: 1, insert: done.checked ? 'x' : ' ' }], t('Card changed'))
     }
-    const item = el('li', { className: card.done ? 'card done' : 'card', draggable: true }, done, name)
+    const more = menuButton(card.title, () => [
+      [t('Edit'), () => editCard(pos)],
+      ...parse(text.toString()).columns
+        .map(c => ({ name: c.name, pos: position(c.start) }))
+        .filter(c => key(c.pos) !== item.closest('.column').dataset.key)
+        .map(c => [t('Move to {}', c.name), () => moveCard(pos, c.pos)]),
+      [t('See in the text'), () => goTo(pos)],
+      [t('Delete'), () => {
+        const now = current().card(pos)
+        if (now) edit([{ at: now.start, remove: now.end - now.start, insert: '' }], t('Card deleted'))
+      }],
+    ])
+    const item = el('li', { className: card.done ? 'card done' : 'card', draggable: true }, done, name, more)
     item.dataset.key = card.key
     item.pos = pos
     if (card.body) item.append(el('p', { textContent: card.body }))
-    if (columns.length > 1) {
-      const target = el('select', { ariaLabel: t('Move: {}', card.title) },
-        el('option', { textContent: t('Move…'), value: '' }),
-        ...columns.map((c, i) => el('option', { textContent: c.name, value: i, disabled: c === column })))
-      target.onchange = () => moveCard(pos, columns[target.value].pos)
-      item.append(target)
-    }
     item.ondragstart = e => {
       dragged = pos
       e.dataTransfer.effectAllowed = 'move'
@@ -268,16 +389,39 @@ function open(format, me) {
     for (const n of document.querySelectorAll('.drop-before, .drop-end')) n.classList.remove('drop-before', 'drop-end')
   }
 
-  function drawColumn(node, column, columns) {
+  /** Gives `parent` these children without touching the ones already in place. */
+  function sync(parent, nodes) {
+    const wanted = new Set(nodes)
+    for (const child of [...parent.children]) if (!wanted.has(child)) child.remove()
+    nodes.forEach((node, i) => {
+      if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] ?? null)
+    })
+  }
+
+  function drawColumn(node, column) {
     if (!node) {
       const input = el('input', { placeholder: t('Add a card'), autocomplete: 'off' })
       const form = el('form', {}, input)
-      node = el('section', { className: 'column' }, el('h2'), el('ul', { className: 'cards' }), form)
+      const name = el('button', { className: 'rename', type: 'button' })
+      const heading = el('h2', {}, name, el('span'))
+      const startRename = name.onclick = () => rename(heading, t('Rename'), name.textContent, next => {
+        const now = current().column(node.pos)
+        if (now) edit([patch(now.nameAt, now.name, next)], t('Column renamed'))
+      })
+      const more = menuButton('', () => [
+        [t('Rename'), startRename],
+        [t('Delete column and its cards'), () => {
+          const now = current().column(node.pos)
+          if (now) edit([{ at: now.start, remove: now.end - now.start, insert: '' }], t('Column deleted'))
+        }],
+      ])
+      node = el('section', { className: 'column' },
+        el('div', { className: 'head' }, heading, more), el('ul', { className: 'cards' }), form)
       form.onsubmit = e => {
         e.preventDefault()
         const now = current(), target = now.column(node.pos), title = input.value.trim()
         if (!title || !target) return
-        edit([append(now.src, target, `- [ ] ${title}\n`)])
+        edit([append(now.src, target, `- [ ] ${title}\n`)], t('Card added'))
         input.value = ''
       }
       node.ondragover = e => {
@@ -300,9 +444,21 @@ function open(format, me) {
       }
     }
     node.pos = column.pos
-    node.querySelector('h2').replaceChildren(column.name, el('span', { textContent: column.cards.length }))
-    node.querySelector('form input').ariaLabel = t('Add a card to {}', column.name)
-    node.querySelector('.cards').replaceChildren(...column.cards.map(c => drawCard(c, column, columns)))
+    node.dataset.key = column.key
+    node.querySelector('.rename').textContent = column.name
+    node.querySelector('h2 span').textContent = column.cards.length
+    node.querySelector('.more').ariaLabel = t('Actions: {}', column.name)
+    node.querySelector(':scope > form input').ariaLabel = t('Add a card to {}', column.name)
+    const list = node.querySelector('.cards')
+    const old = new Map([...list.children].map(n => [n.dataset.key, n]))
+    const cards = column.cards.map(card => {
+      if (card.key === editing?.key) return editing.node
+      const look = JSON.stringify([card.title, card.body, card.done])
+      const kept = old.get(card.key)
+      return kept?.look === look ? kept : Object.assign(drawCard(card), { look })
+    })
+    if (editing?.lost && key(editing.column) === column.key) cards.push(editing.node)
+    sync(list, cards)
     return node
   }
 
@@ -310,7 +466,8 @@ function open(format, me) {
     // Redrawing would cancel a drag in progress; `ondragend` catches up.
     if (dragged) return
     const { title, columns } = format === 'md' ? parse(text.toString()) : { columns: [] }
-    $('title').textContent = title || t('Untitled')
+    $('title').firstChild.disabled = format !== 'md'
+    $('title').firstChild.textContent = title || t('Untitled')
     document.title = `${title || t('Untitled')} · fast-kanban`
     $('add-column').hidden = format !== 'md'
     $('hint').textContent = format !== 'md'
@@ -322,26 +479,32 @@ function open(format, me) {
       item.pos = position(item.start)
       item.key = key(item.pos)
     }
-    const next = JSON.stringify(columns, ['name', 'key', 'cards', 'title', 'body', 'done'])
-    if (next === drawn) return
-    drawn = next
+    if (editing && !editing.lost && !columns.some(c => c.cards.some(k => k.key === editing.key))) {
+      editing.lost = true
+      if (!columns.some(c => c.key === key(editing.column))) editing.column = columns[0]?.pos
+      flash(t('Someone moved or deleted this card. Saving will add it again.'))
+    }
 
     const active = document.activeElement
-    const card = active.closest?.('.card')
-    const focusKey = focusNext ?? card?.dataset.key
-    const selector = card ? active.localName : '.name'
+    const focusKey = focusNext ?? active.closest('.card')?.dataset.key
+    const selector = active.matches('.card input') ? 'input' : active.matches('.card .more') ? '.more' : '.name'
+    const inBoard = focusNext || $('columns').contains(active)
     focusNext = null
-    // Column nodes are reused so that a card being typed is not lost.
-    const old = [...$('columns').children]
-    old.slice(columns.length).forEach(node => node.remove())
-    columns.forEach((column, i) => {
-      const node = drawColumn(old[i], column, columns)
-      if (!old[i]) $('columns').append(node)
+    // By identity, never by rank: a draft must stay in its own column.
+    const old = new Map([...$('columns').children].map(n => [n.dataset.key, n]))
+    sync($('columns'), columns.map(column => drawColumn(old.get(column.key), column)))
+    if (!inBoard || (active !== document.body && active.isConnected)) return
+    const target = [...document.querySelectorAll('.card')].find(c => c.dataset.key === focusKey)
+    ;(target?.querySelector(selector) ?? $('board')).focus()
+  }
+
+  $('title').firstChild.onclick = () => {
+    const { board } = current()
+    rename($('title'), t('Rename'), board.title, next => {
+      const now = current().board
+      edit([now.title ? patch(now.titleAt, now.title, next) : { at: 0, remove: 0, insert: `# ${next}\n\n` }],
+        t('Board renamed'))
     })
-    if (focusKey) {
-      const target = [...document.querySelectorAll('.card')].find(c => c.dataset.key === focusKey)
-      target?.querySelector(selector)?.focus()
-    }
   }
 
   $('add-column').onsubmit = event => {
@@ -351,14 +514,18 @@ function open(format, me) {
     if (!name) return
     const src = text.toString()
     const gap = !src ? '' : src.endsWith('\n\n') ? '' : src.endsWith('\n') ? '\n' : '\n\n'
-    edit([{ at: src.length, remove: 0, insert: `${gap}## ${name}\n` }])
+    edit([{ at: src.length, remove: 0, insert: `${gap}## ${name}\n` }], t('Column added'))
     input.value = ''
     $('add-column').scrollIntoView({ inline: 'end' })
   }
 
   let frame = 0
   const schedule = () => { frame ||= requestAnimationFrame(() => { frame = 0; draw() }) }
-  text.observe(schedule)
+  text.observe(event => {
+    // The undo offered by the message would no longer be for that action.
+    if (event.transaction.local && event.transaction.origin !== BOARD) flash('')
+    schedule()
+  })
   provider.on('sync', schedule)
   local.on('synced', schedule)
   draw()

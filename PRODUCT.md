@@ -30,7 +30,7 @@ Sharing without an account: one link per document, a generated name on arrival, 
 - Offline edits must merge when the connection returns.
 - Columns are `## Heading`, cards are `- [ ] title`. Only the title is required; the indented description is optional.
 - Org-mode files are editable as text; their board is not built yet.
-- Card and column renaming or deletion currently happens in the text.
+- Cards and columns can be edited, renamed and deleted from the board. Reordering columns happens in the text.
 - Later: merging edits made to files outside the server, editor plugins, version history.
 
 ## Brand Commitments
