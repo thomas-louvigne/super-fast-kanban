@@ -10,6 +10,7 @@
 ** DONE Générer un nom d'utilisateur, conservé via un token et modifiable
 ** DONE API REST : créer, lire et modifier un document
 ** DONE Limiter la taille des documents et le débit
+** DONE Résister aux messages hostiles et limiter les connexions, le trafic et le disque
 ** DONE Tester la fusion offline entre deux clients
 ** DONE Faire la doc et le swagger
 

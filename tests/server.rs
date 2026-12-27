@@ -279,3 +279,91 @@ async fn openapi_lists_every_route() {
     assert_eq!(ui.status(), StatusCode::OK);
     assert!(ui.text().await.unwrap().contains("swagger"));
 }
+
+/// Sends a raw frame and returns the code the server closes the connection with.
+async fn close_code(server: &Server, slug: &str, frame: Vec<u8>) -> u16 {
+    let mut ws = Peer::new().connect(server, slug).await;
+    ws.send(Frame::Binary(frame.into())).await.unwrap();
+    timeout(Duration::from_secs(5), async {
+        loop {
+            if let Frame::Close(Some(close)) = ws.next().await.unwrap().unwrap() {
+                return close.code.into();
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn hostile_messages_only_close_their_own_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(dir.path(), &[]).await;
+    let slug = server.create(json!({ "content": "safe" })).await;
+
+    // Asks for the whole document 3000 times in one frame.
+    assert_eq!(close_code(&server, &slug, [0, 0, 1, 0].repeat(3000)).await, 1007);
+
+    // One update holding 200,000 lists nested in one another.
+    let mut update = vec![1, 1, 1, 0, 8, 1, 2, b'z', b'z', 1];
+    update.extend([117, 1].repeat(200_000));
+    update.extend([127, 0]);
+    let mut frame = vec![0, 2];
+    let mut len = update.len();
+    while len > 127 {
+        frame.push((len % 128 + 128) as u8);
+        len /= 128;
+    }
+    frame.push(len as u8);
+    frame.extend(update);
+    assert_eq!(close_code(&server, &slug, frame).await, 1007);
+
+    assert_eq!(server.text(&slug).await, "safe");
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn one_client_cannot_use_up_the_server() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir(&data).unwrap();
+    std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let args = ["--max-conns-per-ip=1", "--creations-per-day=2", "--max-total-bytes=3000"];
+    let server = Server::start(&data, &args).await;
+    let slug = server.create(json!({ "content": "x".repeat(2000) })).await;
+    assert_eq!(std::fs::metadata(&data).unwrap().permissions().mode() & 0o077, 0);
+    let ws = Peer::new().connect(&server, &slug).await;
+    let url = format!("ws://{}/{slug}", server.addr);
+    assert!(connect_async(&url).await.is_err());
+    drop(ws);
+    timeout(Duration::from_secs(5), async {
+        while connect_async(&url).await.is_err() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    let http = Client::new();
+    let create = || http.post(server.url("/api/docs")).json(&json!({})).send();
+    // The text and its editing state are above the 3000 bytes.
+    assert_eq!(create().await.unwrap().status(), StatusCode::INSUFFICIENT_STORAGE);
+    let rename = || http.put(server.url("/api/me")).json(&json!({ "name": "Zoé" })).send();
+    assert_eq!(rename().await.unwrap().status(), StatusCode::OK);
+    assert_eq!(rename().await.unwrap().status(), StatusCode::TOO_MANY_REQUESTS);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_link_cannot_replace_the_remembered_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(dir.path(), &[]).await;
+    let me = reqwest::get(server.url("/api/me")).await.unwrap();
+    assert!(me.headers().contains_key("set-cookie"));
+    let link = server.url(&format!("/api/me?token={}", "a".repeat(32)));
+    let me = reqwest::get(link).await.unwrap();
+    assert!(!me.headers().contains_key("set-cookie"));
+    assert_eq!(me.json::<Value>().await.unwrap()["token"], "a".repeat(32));
+    server.stop().await;
+}

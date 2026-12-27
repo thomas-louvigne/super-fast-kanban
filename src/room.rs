@@ -1,6 +1,7 @@
 //! A live document shared by its connected clients.
 
 use crate::{
+    decode,
     slug::Slug,
     store::{Format, Store, Stored},
     users::User,
@@ -26,7 +27,8 @@ use yrs::{
 /// Name of the shared `Y.Text` clients must edit.
 pub const TEXT_NAME: &str = "content";
 const MAX_PRESENCES: usize = 1024;
-const MAX_PRESENCE_BYTES: usize = 16 * 1024;
+const MAX_PRESENCES_PER_CONN: usize = 8;
+const MAX_PRESENCE_BYTES: usize = 4 * 1024;
 
 #[derive(Debug, PartialEq)]
 pub enum RoomError {
@@ -188,7 +190,7 @@ impl Room {
     }
 
     fn apply(&self, conn: u64, bytes: &[u8]) -> Result<(), RoomError> {
-        let update = Update::decode_v1(bytes).map_err(|_| RoomError::BadUpdate)?;
+        let update = decode::update(bytes)?;
         let mut inner = self.lock()?;
         // Pure deletions always pass, otherwise a full document could not be trimmed.
         if !update.state_vector().is_empty() && inner.size + bytes.len() > self.max_state {
@@ -230,6 +232,12 @@ impl Room {
                 if inner.presences.len() >= MAX_PRESENCES {
                     continue;
                 }
+            }
+            let own = |p: &&Presence| p.conn == conn && p.state.is_some();
+            if inner.presences.get(&id).filter(own).is_none()
+                && inner.presences.values().filter(own).count() >= MAX_PRESENCES_PER_CONN
+            {
+                continue;
             }
             let state = if offline {
                 None

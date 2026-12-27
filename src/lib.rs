@@ -1,5 +1,6 @@
 mod api;
 pub mod config;
+mod decode;
 mod limit;
 mod room;
 mod slug;
@@ -15,7 +16,7 @@ use axum::{
     routing::get,
 };
 use config::Config;
-use limit::IpLimiter;
+use limit::{IpConns, IpLimiter};
 use room::Room;
 use slug::Slug;
 use std::{collections::HashMap, future::Future, net::SocketAddr, sync::Arc, time::Duration};
@@ -34,6 +35,10 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_swagger_ui::SwaggerUi;
 
 const SAVE_EVERY: Duration = Duration::from_secs(2);
+/// Live editing traffic per IP: bounds what hostile clients can make the server
+/// encode, and keep in memory for slow readers.
+const TRAFFIC_BURST: f64 = 64.0 * 1024.0 * 1024.0;
+const TRAFFIC_PER_SEC: f64 = 4.0 * 1024.0 * 1024.0;
 
 pub struct App {
     config: Config,
@@ -42,7 +47,10 @@ pub struct App {
     rooms: Mutex<HashMap<Slug, Arc<Room>>>,
     requests: IpLimiter,
     creations: IpLimiter,
+    daily: IpLimiter,
+    traffic: IpLimiter,
     conns: Arc<Semaphore>,
+    ip_conns: Arc<IpConns>,
     stopping: watch::Sender<bool>,
 }
 
@@ -136,13 +144,17 @@ pub async fn serve(
     config: Config,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> anyhow::Result<()> {
+    let minute = Duration::from_secs(60);
     let app = Arc::new(App {
         store: Arc::new(Store::open(&config.data_dir)?),
         users: Users::open(&config.data_dir)?,
         rooms: Default::default(),
-        requests: IpLimiter::new(config.requests_per_min),
-        creations: IpLimiter::new(config.creations_per_min),
+        requests: IpLimiter::new(config.requests_per_min, minute),
+        creations: IpLimiter::new(config.creations_per_min, minute),
+        daily: IpLimiter::new(config.creations_per_day, 24 * 60 * minute),
+        traffic: IpLimiter::with_rate(TRAFFIC_BURST, TRAFFIC_PER_SEC),
         conns: Arc::new(Semaphore::new(config.max_conns)),
+        ip_conns: Default::default(),
         stopping: watch::Sender::new(false),
         config,
     });

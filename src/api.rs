@@ -103,7 +103,11 @@ pub async fn rate_limit(
 
 /// The caller's identity: `?token=`, then `Authorization: Bearer`, then cookie.
 /// Anyone without a valid token gets a new one.
-pub struct Identity(Token);
+pub struct Identity {
+    token: Token,
+    /// A link must not be able to replace the identity a browser remembers.
+    from_link: bool,
+}
 
 impl FromRequestParts<Arc<App>> for Identity {
     type Rejection = std::convert::Infallible;
@@ -128,26 +132,26 @@ impl FromRequestParts<Arc<App>> for Identity {
             .filter_map(|v| v.to_str().ok())
             .flat_map(|v| v.split(';'))
             .find_map(|c| c.trim().strip_prefix("fk_token="));
-        let token = query
-            .as_ref()
-            .map(|q| q.token.as_str())
-            .into_iter()
-            .chain(bearer)
-            .chain(cookie)
-            .find_map(Token::parse);
-        Ok(Identity(token.unwrap_or_else(Token::random)))
+        if let Some(token) = query.and_then(|q| Token::parse(&q.token)) {
+            return Ok(Identity { token, from_link: true });
+        }
+        let token = bearer.into_iter().chain(cookie).find_map(Token::parse);
+        Ok(Identity { token: token.unwrap_or_else(Token::random), from_link: false })
     }
 }
 
 impl Identity {
     /// Lets browsers remember the identity for a year.
-    fn cookie(&self, app: &App) -> AppendHeaders<[(header::HeaderName, String); 1]> {
+    fn cookie(&self, app: &App) -> Option<AppendHeaders<[(header::HeaderName, String); 1]>> {
+        if self.from_link {
+            return None;
+        }
         let secure = if app.config.base_url().starts_with("https:") { "; Secure" } else { "" };
         let value = format!(
             "fk_token={}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{secure}",
-            self.0.as_str()
+            self.token.as_str()
         );
-        AppendHeaders([(header::SET_COOKIE, value)])
+        Some(AppendHeaders([(header::SET_COOKIE, value)]))
     }
 }
 
@@ -225,6 +229,7 @@ fn check_size(app: &App, content: &str) -> Result<(), ApiError> {
     (status = 201, body = DocInfo),
     (status = 413, body = ErrorBody, description = "Content too large"),
     (status = 429, body = ErrorBody, description = "Too many creations, see Retry-After"),
+    (status = 507, body = ErrorBody, description = "The server is full"),
 ))]
 pub async fn create_doc(
     State(app): State<Arc<App>>,
@@ -233,9 +238,11 @@ pub async fn create_doc(
     Json(new): Json<NewDoc>,
 ) -> Result<Response, ApiError> {
     check_size(&app, &new.content)?;
-    app.creations
-        .check(client_ip(&app, &headers, peer))
-        .map_err(ApiError::too_many)?;
+    if app.store.used() >= app.config.max_total_bytes {
+        return Err(ApiError::new(StatusCode::INSUFFICIENT_STORAGE, "the server is full"));
+    }
+    let ip = client_ip(&app, &headers, peer);
+    app.creations.check(ip).and_then(|_| app.daily.check(ip)).map_err(ApiError::too_many)?;
     let store = app.store.clone();
     let slug = tokio::task::spawn_blocking(move || store.create(new.format, &new.content))
         .await
@@ -278,10 +285,15 @@ pub async fn get_doc(
 pub async fn put_doc(
     State(app): State<Arc<App>>,
     Path(slug): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(doc): Json<DocContent>,
 ) -> Result<Response, ApiError> {
     check_size(&app, &doc.content)?;
+    let wait = app.traffic.charge(client_ip(&app, &headers, peer), doc.content.len());
+    if !wait.is_zero() {
+        return Err(ApiError::too_many(wait));
+    }
     let room = find(&app, &slug).await?;
     let if_match = headers.get(header::IF_MATCH);
     room.set_text(&doc.content, |current| {
@@ -295,7 +307,7 @@ pub async fn put_doc(
 #[utoipa::path(get, path = "/api/me", tag = "users", security((), ("token" = [])),
     responses((status = 200, body = Me)))]
 pub async fn get_me(State(app): State<Arc<App>>, id: Identity) -> Response {
-    let me = Me { token: id.0.as_str().into(), user: app.users.get(&id.0) };
+    let me = Me { token: id.token.as_str().into(), user: app.users.get(&id.token) };
     (id.cookie(&app), Json(me)).into_response()
 }
 
@@ -305,13 +317,17 @@ pub async fn get_me(State(app): State<Arc<App>>, id: Identity) -> Response {
     responses(
         (status = 200, body = Me),
         (status = 422, body = ErrorBody, description = "Invalid name"),
+        (status = 429, body = ErrorBody, description = "Too many changes, see Retry-After"),
     ))]
 pub async fn put_me(
     State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     id: Identity,
     Json(rename): Json<Rename>,
 ) -> Result<Response, ApiError> {
-    let user = app.users.rename(&id.0, &rename.name).await.map_err(|e| match e {
+    app.daily.check(client_ip(&app, &headers, peer)).map_err(ApiError::too_many)?;
+    let user = app.users.rename(&id.token, &rename.name).await.map_err(|e| match e {
         RenameError::Invalid => {
             ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "name must be 1 to 40 characters")
         }
@@ -320,7 +336,7 @@ pub async fn put_me(
         }
         RenameError::Io(e) => ApiError::internal(e),
     })?;
-    Ok((id.cookie(&app), Json(Me { token: id.0.as_str().into(), user })).into_response())
+    Ok((id.cookie(&app), Json(Me { token: id.token.as_str().into(), user })).into_response())
 }
 
 /// The web client; it finds out by itself which document to open.
@@ -352,6 +368,7 @@ pub async fn page() -> Response {
 pub async fn open_doc(
     State(app): State<Arc<App>>,
     Path(slug): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     id: Identity,
     headers: HeaderMap,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
@@ -372,12 +389,14 @@ pub async fn open_doc(
         return Err(full());
     }
     let permit = app.conns.clone().try_acquire_owned().map_err(|_| full())?;
-    let token = HeaderValue::from_str(id.0.as_str()).map_err(ApiError::internal)?;
+    let ip = client_ip(&app, &headers, peer);
+    let place = app.ip_conns.acquire(ip, app.config.max_conns_per_ip).ok_or_else(full)?;
+    let token = HeaderValue::from_str(id.token.as_str()).map_err(ApiError::internal)?;
     // Leaves room for the protocol framing around the largest accepted update.
     let max = app.config.max_state_bytes() + 1024;
     let res = upgrade
         .max_message_size(max)
         .max_frame_size(max)
-        .on_upgrade(move |socket| ws::run(app, room, id.0, socket, permit));
+        .on_upgrade(move |socket| ws::run(app, room, id.token, socket, ip, (permit, place)));
     Ok((cookie, [("x-user-token", token)], res).into_response())
 }

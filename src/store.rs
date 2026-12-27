@@ -4,9 +4,11 @@
 use crate::slug::Slug;
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File, OpenOptions, Permissions},
     io::{self, Write},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -35,12 +37,37 @@ pub struct Stored {
 
 pub struct Store {
     dir: PathBuf,
+    /// Bytes in the directory, kept up to date on each write.
+    used: AtomicU64,
 }
 
 impl Store {
     pub fn open(dir: &Path) -> io::Result<Self> {
         fs::create_dir_all(dir)?;
-        Ok(Store { dir: dir.to_owned() })
+        // Links and identity tokens are secrets: keep other local accounts out.
+        let mode = fs::metadata(dir)?.permissions().mode();
+        if mode & 0o077 != 0
+            && let Err(e) = fs::set_permissions(dir, Permissions::from_mode(mode & !0o077))
+        {
+            tracing::warn!("other accounts may read {}: {e}", dir.display());
+        }
+        let mut used = 0;
+        for entry in fs::read_dir(dir)? {
+            used += entry?.metadata()?.len();
+        }
+        Ok(Store { dir: dir.to_owned(), used: used.into() })
+    }
+
+    pub fn used(&self) -> u64 {
+        self.used.load(Ordering::Relaxed)
+    }
+
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let old = fs::metadata(path).map_or(0, |m| m.len());
+        write_atomic(path, bytes)?;
+        self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+        self.used.fetch_sub(old, Ordering::Relaxed);
+        Ok(())
     }
 
     fn path(&self, slug: &Slug, ext: &str) -> PathBuf {
@@ -69,6 +96,7 @@ impl Store {
                 let _ = fs::remove_file(&path);
                 return Err(e);
             }
+            self.used.fetch_add(text.len() as u64, Ordering::Relaxed);
             return Ok(slug);
         }
     }
@@ -88,15 +116,16 @@ impl Store {
 
     /// Writes the state first: it is the reference, the text derives from it.
     pub fn save(&self, slug: &Slug, format: Format, state: &[u8], text: &str) -> io::Result<()> {
-        write_atomic(&self.path(slug, "yrs"), state)?;
-        write_atomic(&self.path(slug, format.ext()), text.as_bytes())
+        self.write(&self.path(slug, "yrs"), state)?;
+        self.write(&self.path(slug, format.ext()), text.as_bytes())
     }
 
     /// Keeps a copy of a text file that no longer matches the saved state.
     pub fn backup(&self, slug: &Slug, format: Format) -> io::Result<PathBuf> {
         let secs = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
         let to = self.path(slug, &format!("{}.{secs}.bak", format.ext()));
-        fs::copy(self.path(slug, format.ext()), &to)?;
+        let copied = fs::copy(self.path(slug, format.ext()), &to)?;
+        self.used.fetch_add(copied, Ordering::Relaxed);
         Ok(to)
     }
 }

@@ -143,9 +143,12 @@ cargo run --release -- --public-url https://monsite.com --trust-proxy
 | `--data-dir` | `FK_DATA_DIR` | `data` | dossier des tableaux |
 | `--public-url` | `FK_PUBLIC_URL` | `http://<bind>` | adresse publique, utilisée dans les liens |
 | `--trust-proxy` | `FK_TRUST_PROXY` | non | lire l'IP dans `X-Forwarded-For` ; seulement derrière un proxy |
+| `--max-total-bytes` | `FK_MAX_TOTAL_BYTES` | 10 Gio | taille du dossier au-delà de laquelle on ne peut plus créer de tableau |
+| `--max-conns-per-ip` | `FK_MAX_CONNS_PER_IP` | 100 | connexions simultanées par IP ; à augmenter pour une grande équipe derrière une même IP |
+| `--creations-per-day` | `FK_CREATIONS_PER_DAY` | 200 | créations de tableaux et changements de nom, par jour et par IP |
 
-`--help` donne aussi les limites de débit, de taille et de connexions. Le nombre total de tableaux n'est pas
-limité : surveillez l'espace disque.
+`--help` donne aussi les autres limites de débit, de taille et de connexions. Les tableaux existants restent
+modifiables quand le plafond est atteint : gardez de la marge sur le disque.
 
 **Données.** Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),
 enregistrés toutes les 2 secondes. Le `.yrs` fait référence : si le texte a été modifié hors du

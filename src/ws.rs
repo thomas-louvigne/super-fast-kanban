@@ -2,7 +2,8 @@
 
 use crate::{
     App,
-    limit::Bucket,
+    decode,
+    limit::{Bucket, IpConn},
     room::{Room, RoomError},
     users::Token,
 };
@@ -12,14 +13,14 @@ use axum::{
 };
 use std::{
     collections::HashMap,
+    net::IpAddr,
     sync::{Arc, atomic::{AtomicU64, Ordering}},
     time::{Duration, Instant},
 };
 use tokio::{sync::OwnedSemaphorePermit, sync::broadcast::error::RecvError, time};
 use yrs::{
-    encoding::read::Cursor,
-    sync::{AwarenessUpdate, Message, MessageReader},
-    updates::{decoder::DecoderV1, encoder::Encode},
+    sync::{AwarenessUpdate, Message},
+    updates::encoder::Encode,
 };
 
 /// `y-websocket` reconnects after 30 s without a message, so stay well below.
@@ -47,9 +48,10 @@ pub async fn run(
     room: Arc<Room>,
     token: Token,
     mut socket: WebSocket,
-    _permit: OwnedSemaphorePermit,
+    ip: IpAddr,
+    _places: (OwnedSemaphorePermit, IpConn),
 ) {
-    let code = session(&app, &room, &token, &mut socket).await;
+    let code = session(&app, &room, &token, ip, &mut socket).await;
     if let Some(code) = code {
         let frame = Frame::Close(Some(CloseFrame { code, reason: "".into() }));
         let _ = time::timeout(SEND_TIMEOUT, socket.send(frame)).await;
@@ -61,6 +63,7 @@ async fn session(
     app: &App,
     room: &Arc<Room>,
     token: &Token,
+    ip: IpAddr,
     socket: &mut WebSocket,
 ) -> Option<u16> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -94,13 +97,28 @@ async fn session(
                     Frame::Text(_) => return Some(BAD_DATA),
                     Frame::Ping(_) | Frame::Pong(_) => continue,
                 };
-                match handle(app, room, conn, token, &bytes) {
-                    Ok(replies) => for reply in replies {
-                        send(socket, Frame::Binary(reply)).await?;
-                    },
-                    Err(RoomError::TooLarge) => return Some(TOO_LARGE),
-                    Err(RoomError::Broken) => return Some(TRY_AGAIN),
-                    Err(RoomError::BadUpdate | RoomError::Conflict) => return Some(BAD_DATA),
+                app.traffic.charge(ip, bytes.len());
+                let messages = match decode::messages(&bytes) {
+                    Ok(messages) => messages,
+                    Err(e) => return Some(close_code(e)),
+                };
+                for msg in messages {
+                    // Wait before preparing a reply: each can hold the whole document.
+                    loop {
+                        let wait = app.traffic.charge(ip, 0);
+                        if wait.is_zero() {
+                            break;
+                        }
+                        time::sleep(wait).await;
+                    }
+                    match room.handle(conn, &app.users.get(token), msg) {
+                        Ok(Some(reply)) => {
+                            app.traffic.charge(ip, reply.len());
+                            send(socket, Frame::Binary(reply)).await?;
+                        }
+                        Ok(None) => {}
+                        Err(e) => return Some(close_code(e)),
+                    }
                 }
             }
             update = updates.recv() => match update {
@@ -122,20 +140,13 @@ async fn session(
     }
 }
 
-fn handle(
-    app: &App,
-    room: &Room,
-    conn: u64,
-    token: &Token,
-    bytes: &[u8],
-) -> Result<Vec<Bytes>, RoomError> {
-    let mut decoder = DecoderV1::new(Cursor::new(bytes));
-    let mut replies = Vec::new();
-    for msg in MessageReader::new(&mut decoder) {
-        let msg = msg.map_err(|_| RoomError::BadUpdate)?;
-        replies.extend(room.handle(conn, &app.users.get(token), msg)?);
+/// Close code telling the client what was wrong.
+fn close_code(e: RoomError) -> u16 {
+    match e {
+        RoomError::TooLarge => TOO_LARGE,
+        RoomError::Broken => TRY_AGAIN,
+        RoomError::BadUpdate | RoomError::Conflict => BAD_DATA,
     }
-    Ok(replies)
 }
 
 async fn send(socket: &mut WebSocket, frame: Frame) -> Option<()> {
