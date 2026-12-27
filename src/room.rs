@@ -330,6 +330,11 @@ fn with_user(json: &str, user: &User) -> Option<Arc<str>> {
         .entry("user")
         .or_insert_with(|| serde_json::json!({}));
     if let Some(fields) = fields.as_object_mut() {
+        // Editors paste colors into style attributes: let nothing else through.
+        fields.retain(|key, value| {
+            let hex = |s: &str| s.strip_prefix('#').is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
+            !matches!(key.as_str(), "color" | "colorLight") || value.as_str().is_some_and(hex)
+        });
         fields.entry("name").or_insert_with(|| user.name.clone().into());
         fields.entry("color").or_insert_with(|| user.color.clone().into());
     }

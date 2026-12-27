@@ -16,7 +16,7 @@ use axum::{
     },
     http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
     middleware::Next,
-    response::{AppendHeaders, IntoResponse, Response},
+    response::{AppendHeaders, Html, IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -323,8 +323,18 @@ pub async fn put_me(
     Ok((id.cookie(&app), Json(Me { token: id.0.as_str().into(), user })).into_response())
 }
 
-/// Open a document: raw text over HTTP, live editing over WebSocket
+/// The web client; it finds out by itself which document to open.
+pub async fn page() -> Response {
+    const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+        connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; \
+        frame-ancestors 'none'";
+    let headers = [(header::CONTENT_SECURITY_POLICY, CSP), (header::VARY, "Accept")];
+    (headers, Html(include_str!("../web/index.html"))).into_response()
+}
+
+/// Open a document: web page, raw text, or live editing over WebSocket
 ///
+/// Browsers (`Accept: text/html`) get the web client, others the raw text.
 /// A WebSocket handshake on this URL starts a session with the y-websocket
 /// protocol; the shared `Y.Text` is named `content`. The handshake response
 /// carries the identity in `x-user-token`, for clients without cookies.
@@ -343,12 +353,19 @@ pub async fn open_doc(
     State(app): State<Arc<App>>,
     Path(slug): Path<String>,
     id: Identity,
+    headers: HeaderMap,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
-    let room = find(&app, &slug).await?;
+    let found = find(&app, &slug).await;
     let cookie = id.cookie(&app);
+    let accept = headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()).unwrap_or("");
+    if upgrade.is_err() && accept.contains("text/html") {
+        let status = found.map_or_else(|e| e.0, |_| StatusCode::OK);
+        return Ok((status, cookie, page().await).into_response());
+    }
+    let room = found?;
     let Ok(upgrade) = upgrade else {
-        return Ok((cookie, room.text()?).into_response());
+        return Ok((cookie, [(header::VARY, "Accept")], room.text()?).into_response());
     };
     let full = || ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "too many connections");
     if room.connections() >= app.config.max_conns_per_doc {

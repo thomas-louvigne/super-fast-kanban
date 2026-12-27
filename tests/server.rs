@@ -193,7 +193,7 @@ async fn presence_is_named_by_the_server_and_cleared_on_disconnect() {
     assert_eq!(renamed.status(), StatusCode::OK);
 
     let mut a = Peer::new();
-    a.awareness.set_local_state(json!({})).unwrap();
+    a.awareness.set_local_state(json!({"user": {"color": "red;position:fixed"}})).unwrap();
     let id = a.awareness.client_id();
     let mut ws_a = a.connect(&server, &format!("{slug}?token={token}")).await;
     send(&mut ws_a, Message::Awareness(a.awareness.update().unwrap())).await;
@@ -202,6 +202,8 @@ async fn presence_is_named_by_the_server_and_cleared_on_disconnect() {
     let mut ws_b = b.connect(&server, &slug).await;
     let name = move |p: &Peer| p.awareness.state::<Value>(id).map(|s| s["user"]["name"].clone());
     b.run_until(&mut ws_b, |p| name(p) == Some("Zoé".into())).await;
+    let user = b.awareness.state::<Value>(id).unwrap()["user"].clone();
+    assert_eq!(user["color"], me["color"], "unsafe color must be replaced");
     drop(ws_a);
     b.run_until(&mut ws_b, |p| name(p).is_none()).await;
 }
@@ -252,6 +254,20 @@ async fn limits_and_bad_input() {
 }
 
 #[tokio::test]
+async fn browsers_get_the_web_client() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(dir.path(), &[]).await;
+    let slug = server.create(json!({"content": "brut"})).await;
+    let get = |path: &str| Client::new().get(server.url(path)).header("accept", "text/html").send();
+    for (path, status) in [("/", 200), (&*format!("/{slug}"), 200), ("/zzzz-zzzz-zzzz", 404)] {
+        let res = get(path).await.unwrap();
+        assert_eq!(res.status(), status, "{path}");
+        assert!(res.text().await.unwrap().contains("/assets/app.js"));
+    }
+    assert_eq!(server.text(&slug).await, "brut");
+}
+
+#[tokio::test]
 async fn openapi_lists_every_route() {
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(dir.path(), &[]).await;
@@ -259,7 +275,7 @@ async fn openapi_lists_every_route() {
         reqwest::get(server.url("/api/openapi.json")).await.unwrap().json().await.unwrap();
     let paths: Vec<_> = spec["paths"].as_object().unwrap().keys().collect();
     assert_eq!(paths.len(), 4, "{paths:?}");
-    let ui = reqwest::get(server.url("/")).await.unwrap();
+    let ui = reqwest::get(server.url("/swagger/")).await.unwrap();
     assert_eq!(ui.status(), StatusCode::OK);
     assert!(ui.text().await.unwrap().contains("swagger"));
 }

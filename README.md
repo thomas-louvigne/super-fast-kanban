@@ -7,7 +7,7 @@ cargo run --release              # http://127.0.0.1:3000, données dans ./data
 cargo run --release -- --help    # toutes les options (aussi en variables FK_*)
 ```
 
-La documentation de l'API est sur `/swagger`, sa description OpenAPI sur `/api/openapi.json`.
+Ouvrir cette adresse pour créer un tableau. La documentation de l'API est sur `/swagger`, sa description OpenAPI sur `/api/openapi.json`.
 
 ## Utilisation
 
@@ -24,7 +24,32 @@ Toute personne qui a le lien peut lire et modifier le document.
 | `POST /api/docs` | créer un document |
 | `GET`, `PUT /api/docs/{slug}` | lire, remplacer le texte (`If-Match` évite d'écraser une version plus récente) |
 | `GET`, `PUT /api/me` | son identité, changer de nom |
-| `GET /{slug}` | texte brut, ou session temps réel en WebSocket |
+| `GET /{slug}` | page web dans un navigateur, texte brut avec `curl`, session temps réel en WebSocket |
+
+## Le kanban
+
+```markdown
+# Titre du tableau
+
+## Une colonne
+
+- [ ] une carte
+      sa description, en retrait
+- [x] une carte terminée
+```
+
+Le tableau et le texte sont deux vues du même fichier. Les fichiers org-mode s'éditent en texte
+seulement pour l'instant. Si deux personnes déplacent la même carte au même instant, elle peut
+apparaître en double ; si l'une la modifie pendant que l'autre la déplace, la modification peut
+être perdue.
+
+## Modifier le client web
+
+Le résultat de la compilation (`web/dist`) est versionné : Node ne sert que pour changer `web/src`.
+
+```sh
+cd web && npm install && npm run build && npm test
+```
 
 ## Éditer en temps réel
 

@@ -11,7 +11,7 @@ use axum::{
     extract::DefaultBodyLimit,
     http::{HeaderName, HeaderValue, header},
     middleware,
-    response::Redirect,
+    response::IntoResponse,
     routing::get,
 };
 use config::Config;
@@ -99,6 +99,10 @@ impl Modify for TokenAuth {
     }
 }
 
+async fn asset(mime: &'static str, body: &'static str) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "no-cache")], body)
+}
+
 fn router(app: Arc<App>) -> axum::Router {
     let (router, openapi) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(api::create_doc))
@@ -110,7 +114,9 @@ fn router(app: Arc<App>) -> axum::Router {
         SetResponseHeaderLayer::overriding(name, HeaderValue::from_static(value))
     };
     router
-        .route("/", get(|| async { Redirect::temporary("/swagger") }))
+        .route("/", get(api::page))
+        .route("/assets/app.js", get(|| asset("text/javascript", include_str!("../web/dist/app.js"))))
+        .route("/assets/style.css", get(|| asset("text/css", include_str!("../web/style.css"))))
         .merge(SwaggerUi::new("/swagger").url("/api/openapi.json", openapi))
         // JSON escaping can double the size of a text.
         .layer(DefaultBodyLimit::max(app.config.max_doc_bytes * 2 + 1024))

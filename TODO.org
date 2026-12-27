@@ -15,8 +15,8 @@
 
 * Plus tard
 ** TODO Fusionner les modifications de fichiers faites hors du serveur
-** TODO Crate de parsing kanban (markdown et org-mode, compilable en WASM)
-** TODO Client web : édition du markdown et affichage du kanban
+** TODO Afficher le kanban des fichiers org-mode
+** DONE Client web : édition du markdown et affichage du kanban
 ** TODO Programme local JSON-RPC pour les éditeurs
 ** TODO Plugin emacs
 ** TODO Plugin vim / neovim
