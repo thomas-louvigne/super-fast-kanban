@@ -47,7 +47,7 @@ systemNight.onchange = showTheme
 addEventListener('storage', showTheme)
 showTheme()
 
-const TEMPLATE = `# ${t('New board')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
+const TEMPLATE = `# ${t('New Kanban')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
 const slug = location.pathname.slice(1)
 
 $('create').onclick = async () => {

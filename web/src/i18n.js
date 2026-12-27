@@ -25,7 +25,7 @@ export const FR = {
   'Board': 'Tableau',
   'Text': 'Texte',
   'New column': 'Nouvelle colonne',
-  'New board': 'Nouveau tableau',
+  'New Kanban': 'Nouveau Kanban',
   'To do': 'À faire',
   'First card': 'Première carte',
   'In progress': 'En cours',
