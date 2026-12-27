@@ -1,4 +1,6 @@
-<img src="web/logo.svg" alt="Un wombat masqué, cape déployée, un ruban à l'oreille" width="160">
+<p align="center">
+  <img src="web/logo.svg" alt="Un wombat masqué, cape déployée, un ruban à l'oreille" width="160">
+</p>
 
 # Super-Fast-Kanban
 
