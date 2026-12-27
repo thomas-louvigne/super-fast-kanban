@@ -1,32 +1,48 @@
 # fast-kanban
 
-Serveur d'édition collaborative de fichiers markdown et org-mode (axum + yrs).
+**Un kanban à plusieurs, sans compte, dans un simple fichier texte.**
+
+Créez un tableau, envoyez son lien : chacun le modifie en direct, depuis le tableau ou depuis le texte markdown.
+
+![Le texte markdown et le tableau côte à côte, avec le curseur d'une autre personne dans le texte](docs/images/tableau-et-texte.png)
+
+- **Le lien suffit.** Ni compte, ni mot de passe : chaque visiteur reçoit un nom, qu'il peut changer.
+- **En direct.** Les modifications, les curseurs et les personnes présentes apparaissent aussitôt.
+- **Deux vues, un seul fichier.** Le tableau se passe de markdown ; le texte reste lisible et modifiable à la main.
+- **Même hors ligne.** Un tableau ouvert reste modifiable sans connexion, et tout fusionne à son retour.
+- **Ouvert aux autres logiciels.** Protocole Yjs en WebSocket pour éditer en direct, API REST pour le reste.
+
+> [!WARNING]
+> Toute personne qui a le lien d'un tableau peut le lire **et le modifier**. Le projet est jeune : gardez une
+> sauvegarde de ce qui compte.
+
+## Démarrer
+
+Il faut [Rust](https://rustup.rs) 1.89 ou plus récent. Node n'est pas nécessaire.
 
 ```sh
-cargo run --release              # http://127.0.0.1:3000, données dans ./data
-cargo run --release -- --help    # toutes les options (aussi en variables FK_*)
+git clone https://github.com/thomas-louvigne/fast-kanban.git
+cd fast-kanban
+cargo run --release
 ```
 
-Ouvrir cette adresse pour créer un tableau. La documentation de l'API est sur `/swagger`, sa description OpenAPI sur `/api/openapi.json`.
+Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau.
 
-## Utilisation
+## Le tableau
 
-```sh
-curl -X POST localhost:3000/api/docs -H 'content-type: application/json' \
-  -d '{"format": "md", "content": "## À faire\n\n- [ ] première carte\n"}'
-# → {"slug": "abc1-def2-ghi3", "url": "http://127.0.0.1:3000/abc1-def2-ghi3", ...}
-```
+![Un tableau de trois colonnes avec des sous-tâches et les initiales des personnes assignées](docs/images/tableau.png)
 
-Toute personne qui a le lien peut lire et modifier le document.
+- Glissez une carte pour la déplacer, double-cliquez pour l'ouvrir.
+- Le menu « … » permet d'ajouter des sous-tâches, d'assigner la carte ou de la supprimer.
+- **Utilisateurs** liste les personnes du tableau, avec celles en ligne et leur nombre de cartes.
 
-| Route | Rôle |
-|---|---|
-| `POST /api/docs` | créer un document |
-| `GET`, `PUT /api/docs/{slug}` | lire, remplacer le texte (`If-Match` évite d'écraser une version plus récente) |
-| `GET`, `PUT /api/me` | son identité, changer de nom |
-| `GET /{slug}` | page web dans un navigateur, texte brut avec `curl`, session temps réel en WebSocket |
+| Assigner : <kbd>Tab</kbd> complète le nom | Sur téléphone |
+|:---:|:---:|
+| <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même tableau sur un écran de téléphone"> |
 
-## Le kanban
+L'interface est en anglais, ou en français si c'est la langue du navigateur.
+
+## Le format
 
 ```markdown
 # Titre du tableau
@@ -40,27 +56,39 @@ Toute personne qui a le lien peut lire et modifier le document.
   - [x] une autre, terminée
 ```
 
-Les `@noms` en fin de titre sont les personnes assignées. Ceux proposés en complétion sont les personnes
-passées sur ce tableau, retenues dans la `Y.Map` partagée `people` (nom → couleur), hors du texte.
+Seul le titre d'une carte est obligatoire. Les `@noms` en fin de titre sont les personnes assignées.
 
-Le tableau et le texte sont deux vues du même fichier ; tout se modifie depuis l'une ou l'autre,
-sauf l'ordre des colonnes, qui se change dans le texte. Les fichiers org-mode s'éditent en texte
-seulement pour l'instant. Si deux personnes déplacent la même carte au même instant, elle peut
-apparaître en double ; si l'une la modifie pendant que l'autre la déplace, la modification peut
-être perdue.
+**Limites actuelles**
 
-## Modifier le client web
+- L'ordre des colonnes se change dans le texte.
+- Les fichiers org-mode s'éditent en texte seulement, sans tableau.
+- Si deux personnes déplacent la même carte au même instant, elle peut apparaître en double. Si l'une la
+  modifie pendant que l'autre la déplace, la modification peut être perdue.
 
-L'interface est en anglais, ou en français si c'est la langue du navigateur. Les traductions sont dans
-`web/src/i18n.js`.
+La suite est dans [TODO.org](TODO.org).
 
-Le résultat de la compilation (`web/dist`) est versionné : Node ne sert que pour changer `web/src`.
+## Pour les développeurs
+
+### API REST
+
+Documentation interactive sur `/swagger`, description OpenAPI sur `/api/openapi.json`.
 
 ```sh
-cd web && npm install && npm run build && npm test
+curl -X POST localhost:3000/api/docs -H 'content-type: application/json' \
+  -d '{"content": "## À faire\n\n- [ ] première carte\n"}'
+# → {"slug": "abc1-def2-ghi3", "url": "http://127.0.0.1:3000/abc1-def2-ghi3", ...}
+
+curl localhost:3000/abc1-def2-ghi3    # le texte du tableau
 ```
 
-## Éditer en temps réel
+| Route | Rôle |
+|---|---|
+| `POST /api/docs` | créer un document |
+| `GET`, `PUT /api/docs/{slug}` | lire, remplacer le texte (`If-Match` évite d'écraser une version plus récente) |
+| `GET`, `PUT /api/me` | son identité, changer de nom |
+| `GET /{slug}` | page web dans un navigateur, texte brut avec `curl`, session temps réel en WebSocket |
+
+### Éditer en temps réel
 
 Le protocole est celui de `y-websocket`. Le texte partagé s'appelle **`content`** :
 
@@ -76,22 +104,47 @@ const text = doc.getText('content')
   `token` de `/api/me` (ou l'en-tête `x-user-token` du WebSocket) et le renvoyer avec
   `Authorization: Bearer` ou `?token=`.
 - **Présence** : le serveur ajoute `user.name` et `user.color` si le client ne les fournit pas.
+- **Personnes du tableau** : la `Y.Map` partagée `people` (nom → couleur) retient qui l'a ouvert, hors du
+  texte. L'interface propose ces noms pour assigner une carte.
 
-## Données
+### Modifier le client web
 
-Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),
-enregistrés toutes les 2 secondes. Le `.yrs` fait référence : si le texte a été modifié hors du
-serveur, il est copié en `.bak` puis réécrit au chargement suivant. La fusion viendra plus tard.
+La version compilée (`web/dist`) est versionnée : Node ne sert que pour changer `web/src`. Les traductions
+sont dans `web/src/i18n.js`.
 
-## Mise en ligne
+```sh
+cd web && npm install && npm run build && npm test
+```
 
-Placer un reverse proxy TLS devant, puis lancer avec `--public-url https://monsite.com --trust-proxy`.
-Les débits, tailles et connexions sont limités, mais pas le nombre total de documents : surveiller
-l'espace disque.
-
-## Tests
+### Tests
 
 ```sh
 cargo test
 cd tests/compat && npm install && npm test   # vrai client y-websocket, serveur déjà lancé (45 s)
 ```
+
+## Héberger
+
+Placez un reverse proxy TLS devant le serveur, puis lancez :
+
+```sh
+cargo run --release -- --public-url https://monsite.com --trust-proxy
+```
+
+| Option | Variable | Défaut | Rôle |
+|---|---|---|---|
+| `--bind` | `FK_BIND` | `127.0.0.1:3000` | adresse d'écoute |
+| `--data-dir` | `FK_DATA_DIR` | `data` | dossier des tableaux |
+| `--public-url` | `FK_PUBLIC_URL` | `http://<bind>` | adresse publique, utilisée dans les liens |
+| `--trust-proxy` | `FK_TRUST_PROXY` | non | lire l'IP dans `X-Forwarded-For` ; seulement derrière un proxy |
+
+`--help` donne aussi les limites de débit, de taille et de connexions. Le nombre total de tableaux n'est pas
+limité : surveillez l'espace disque.
+
+**Données.** Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),
+enregistrés toutes les 2 secondes. Le `.yrs` fait référence : si le texte a été modifié hors du
+serveur, il est copié en `.bak` puis réécrit au chargement suivant. La fusion viendra plus tard.
+
+## Construit avec
+
+[axum](https://github.com/tokio-rs/axum), [yrs](https://github.com/y-crdt/y-crdt), [Yjs](https://yjs.dev) et [CodeMirror](https://codemirror.net).
