@@ -1,0 +1,12 @@
+{
+  "name": "fast-kanban-compat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33"
+  }
+}

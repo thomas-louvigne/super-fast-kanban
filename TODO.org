@@ -1,0 +1,23 @@
+#+TITLE: fast-kanban
+#+TODO: TODO DOING | DONE
+
+* V1 : serveur collaboratif
+** DONE Initialiser le projet Rust (axum + yrs)
+** DONE Générer les liens de document (format abc1-def2-ghi3)
+** DONE Stocker les documents sur disque (.md / .org + état yrs)
+** DONE Synchroniser en temps réel via WebSocket (compatible y-websocket)
+** DONE Gérer la présence et les curseurs
+** DONE Générer un nom d'utilisateur, conservé via un token et modifiable
+** DONE API REST : créer, lire et modifier un document
+** DONE Limiter la taille des documents et le débit
+** DONE Tester la fusion offline entre deux clients
+** DONE Faire la doc et le swagger
+
+* Plus tard
+** TODO Fusionner les modifications de fichiers faites hors du serveur
+** TODO Crate de parsing kanban (markdown et org-mode, compilable en WASM)
+** TODO Client web : édition du markdown et affichage du kanban
+** TODO Programme local JSON-RPC pour les éditeurs
+** TODO Plugin emacs
+** TODO Plugin vim / neovim
+** TODO Historique des versions

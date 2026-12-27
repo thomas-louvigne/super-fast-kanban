@@ -1,0 +1,162 @@
+mod api;
+pub mod config;
+mod limit;
+mod room;
+mod slug;
+mod store;
+mod users;
+mod ws;
+
+use axum::{
+    extract::DefaultBodyLimit,
+    http::{HeaderName, HeaderValue, header},
+    middleware,
+    response::Redirect,
+    routing::get,
+};
+use config::Config;
+use limit::IpLimiter;
+use room::Room;
+use slug::Slug;
+use std::{collections::HashMap, future::Future, net::SocketAddr, sync::Arc, time::Duration};
+use store::Store;
+use tokio::{
+    net::TcpListener,
+    sync::{Mutex, Semaphore, watch},
+};
+use tower_http::{cors::CorsLayer, set_header::SetResponseHeaderLayer};
+use users::Users;
+use utoipa::{
+    Modify, OpenApi,
+    openapi::security::{Http, HttpAuthScheme, SecurityScheme},
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+use utoipa_swagger_ui::SwaggerUi;
+
+const SAVE_EVERY: Duration = Duration::from_secs(2);
+
+pub struct App {
+    config: Config,
+    store: Arc<Store>,
+    users: Users,
+    rooms: Mutex<HashMap<Slug, Arc<Room>>>,
+    requests: IpLimiter,
+    creations: IpLimiter,
+    conns: Arc<Semaphore>,
+    stopping: watch::Sender<bool>,
+}
+
+impl App {
+    /// Returns the live document, loading it from disk if needed.
+    async fn room(&self, slug: &Slug) -> anyhow::Result<Option<Arc<Room>>> {
+        // Held while loading so a document is never live twice.
+        // shortcut: loads are serialized, use a per-slug lock if the disk gets slow.
+        let mut rooms = self.rooms.lock().await;
+        if let Some(room) = rooms.get(slug).filter(|r| !r.is_broken()) {
+            return Ok(Some(room.clone()));
+        }
+        let (store, key, max) = (self.store.clone(), slug.clone(), self.config.max_state_bytes());
+        let loaded = tokio::task::spawn_blocking(move || Room::load(&store, &key, max)).await??;
+        let room = loaded.map(Arc::new);
+        if let Some(room) = &room {
+            rooms.insert(slug.clone(), room.clone());
+        }
+        Ok(room)
+    }
+
+    /// Saves modified documents and unloads the ones nobody uses.
+    async fn save_all(&self) {
+        let dirty: Vec<_> = {
+            let mut rooms = self.rooms.lock().await;
+            rooms.retain(|_, r| {
+                !r.is_broken() && (r.is_dirty() || Arc::strong_count(r) > 1)
+            });
+            rooms.values().filter(|r| r.is_dirty()).cloned().collect()
+        };
+        for room in dirty {
+            if let Err(e) = room.persist(self.store.clone()).await {
+                tracing::error!("cannot save a document: {e:#}");
+            }
+        }
+    }
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "fast-kanban", description = "Collaborative markdown and org-mode documents."),
+    modifiers(&TokenAuth)
+)]
+struct ApiDoc;
+
+struct TokenAuth;
+
+impl Modify for TokenAuth {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        openapi.components.get_or_insert_with(Default::default).add_security_scheme(
+            "token",
+            SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+        );
+    }
+}
+
+fn router(app: Arc<App>) -> axum::Router {
+    let (router, openapi) = OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .routes(routes!(api::create_doc))
+        .routes(routes!(api::get_doc, api::put_doc))
+        .routes(routes!(api::get_me, api::put_me))
+        .routes(routes!(api::open_doc))
+        .split_for_parts();
+    let header = |name: HeaderName, value| {
+        SetResponseHeaderLayer::overriding(name, HeaderValue::from_static(value))
+    };
+    router
+        .route("/", get(|| async { Redirect::temporary("/swagger") }))
+        .merge(SwaggerUi::new("/swagger").url("/api/openapi.json", openapi))
+        // JSON escaping can double the size of a text.
+        .layer(DefaultBodyLimit::max(app.config.max_doc_bytes * 2 + 1024))
+        .layer(middleware::from_fn_with_state(app.clone(), api::rate_limit))
+        // Third-party web apps are welcome; cookies stay same-site.
+        .layer(CorsLayer::permissive().expose_headers([header::ETAG, header::RETRY_AFTER]))
+        // Links are secrets: keep them out of Referer headers and search engines.
+        .layer(header(header::REFERRER_POLICY, "no-referrer"))
+        .layer(header(HeaderName::from_static("x-robots-tag"), "noindex"))
+        .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
+        .with_state(app)
+}
+
+pub async fn serve(
+    listener: TcpListener,
+    config: Config,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> anyhow::Result<()> {
+    let app = Arc::new(App {
+        store: Arc::new(Store::open(&config.data_dir)?),
+        users: Users::open(&config.data_dir)?,
+        rooms: Default::default(),
+        requests: IpLimiter::new(config.requests_per_min),
+        creations: IpLimiter::new(config.creations_per_min),
+        conns: Arc::new(Semaphore::new(config.max_conns)),
+        stopping: watch::Sender::new(false),
+        config,
+    });
+    let saver = tokio::spawn({
+        let app = app.clone();
+        async move {
+            loop {
+                tokio::time::sleep(SAVE_EVERY).await;
+                app.save_all().await;
+            }
+        }
+    });
+    let service = router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
+    let stopping = app.clone();
+    let served = axum::serve(listener, service)
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            stopping.stopping.send_replace(true);
+        })
+        .await;
+    saver.abort();
+    app.save_all().await;
+    Ok(served?)
+}
