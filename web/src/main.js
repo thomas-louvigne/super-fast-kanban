@@ -548,6 +548,8 @@ function open(format, me) {
       const count = `${card.tasks.filter(task => task.done).length}/${card.tasks.length}`
       item.append(el('div', { className: 'progress', textContent: t('Subtasks: {}', count) }), drawTasks(card.tasks))
     }
+    // Checkboxes, menus and subtask names keep their own clicks.
+    item.ondblclick = e => { if (!e.target.closest('button, input')) editCard(pos) }
     item.ondragstart = e => {
       dragged = pos
       e.dataTransfer.effectAllowed = 'move'
