@@ -326,7 +326,7 @@ pub async fn put_me(
 /// The web client; it finds out by itself which document to open.
 pub async fn page() -> Response {
     const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-        connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; \
+        connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; \
         frame-ancestors 'none'";
     let headers = [(header::CONTENT_SECURITY_POLICY, CSP), (header::VARY, "Accept")];
     (headers, Html(include_str!("../web/index.html"))).into_response()

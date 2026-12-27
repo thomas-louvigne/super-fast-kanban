@@ -117,6 +117,7 @@ fn router(app: Arc<App>) -> axum::Router {
         .route("/", get(api::page))
         .route("/assets/app.js", get(|| asset("text/javascript", include_str!("../web/dist/app.js"))))
         .route("/assets/style.css", get(|| asset("text/css", include_str!("../web/style.css"))))
+        .route("/assets/logo.svg", get(|| asset("image/svg+xml", include_str!("../web/logo.svg"))))
         .merge(SwaggerUi::new("/swagger").url("/api/openapi.json", openapi))
         // JSON escaping can double the size of a text.
         .layer(DefaultBodyLimit::max(app.config.max_doc_bytes * 2 + 1024))

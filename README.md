@@ -1,4 +1,6 @@
-# fast-kanban
+<img src="web/logo.svg" alt="Un wombat qui tient un tableau de cartes, un ruban à l'oreille" width="160">
+
+# Fast-Kanban
 
 **Un kanban à plusieurs, sans compte, dans un simple fichier texte.**
 
