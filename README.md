@@ -1,28 +1,30 @@
 <p align="center">
-  <img src="web/logo.svg" alt="Un wombat masqué, cape déployée, un ruban à l'oreille" width="160">
+  <img src="web/logo.svg" alt="A masked wombat, cape flying, with a ribbon on one ear" width="160">
 </p>
+
+<p align="center">English · <a href="README.fr.md">Français</a></p>
 
 # Super-Fast-Kanban
 
-**Un kanban à plusieurs, sans compte, dans un simple fichier texte.**
+**A shared kanban, with no account, in a plain text file.**
 
-Créez un kanban, envoyez son lien : chacun le modifie en direct, depuis le kanban ou depuis le texte markdown.
+Create a kanban and send its link: everyone edits it live, from the board or from the markdown text.
 
-![Le texte markdown et le kanban côte à côte, avec le curseur d'une autre personne dans le texte](docs/images/tableau-et-texte.png)
+![The markdown text and the kanban side by side, with another person's cursor in the text](docs/images/tableau-et-texte.png)
 
-- **Le lien suffit.** Ni compte, ni mot de passe : chaque visiteur reçoit un nom, qu'il peut changer.
-- **En direct.** Les modifications, les curseurs et les personnes présentes apparaissent aussitôt.
-- **Deux vues, un seul fichier.** Le kanban se passe de markdown ; le texte reste lisible et modifiable à la main.
-- **Même hors ligne.** Un kanban ouvert reste modifiable sans connexion, et tout fusionne à son retour.
-- **Ouvert aux autres logiciels.** Protocole Yjs en WebSocket pour éditer en direct, API REST pour le reste.
+- **The link is enough.** No account, no password: each visitor is given a name, which they can change.
+- **Live.** Edits, cursors and the people present show up immediately.
+- **Two views, one file.** You can use the kanban without knowing markdown; the text stays readable and editable by hand.
+- **Even offline.** An open kanban can still be edited without a connection, and everything merges when it returns.
+- **Open to other software.** Yjs protocol over WebSocket for live editing, REST API for everything else.
 
 > [!WARNING]
-> Toute personne qui a le lien d'un kanban peut le lire **et le modifier**. Le projet est jeune : gardez une
-> sauvegarde de ce qui compte.
+> Anyone who has a kanban's link can read it **and edit it**. The project is young: keep a backup of
+> anything that matters.
 
-## Démarrer
+## Getting started
 
-Il faut [Rust](https://rustup.rs) 1.89 ou plus récent. Node n'est pas nécessaire.
+You need [Rust](https://rustup.rs) 1.89 or later. Node is not required.
 
 ```sh
 git clone https://github.com/thomas-louvigne/super-fast-kanban.git
@@ -30,75 +32,73 @@ cd super-fast-kanban
 cargo run --release
 ```
 
-Ouvrez ensuite <http://127.0.0.1:3000> et créez un kanban ou un fichier markdown, ou collez le lien
-d'un document existant.
+Then open <http://127.0.0.1:3000> and create a kanban or a markdown file, or paste the link of an
+existing document.
 
-## Le kanban
+## The kanban
 
-![Un kanban de trois colonnes avec des sous-tâches et les initiales des personnes assignées](docs/images/tableau.png)
+![A three-column kanban with subtasks and the initials of the people assigned](docs/images/tableau.png)
 
-- Glissez une carte pour la déplacer, double-cliquez pour l'ouvrir.
-- Glissez une colonne par son titre pour changer l'ordre, ou passez par son menu « … ».
-- Le menu « … » permet d'ajouter des sous-tâches, d'assigner la carte ou de la supprimer.
-- **Utilisateurs** liste les personnes du kanban, avec celles en ligne et leur nombre de cartes.
+- Drag a card to move it, double-click it to open it.
+- Drag a column by its title to reorder it, or use its "…" menu.
+- The "…" menu lets you add subtasks, assign the card (<kbd>Tab</kbd> completes the name) or delete it.
+- **Users** lists the people on the kanban, showing who is online and how many cards each one has.
 
-| Assigner : <kbd>Tab</kbd> complète le nom | Sur téléphone |
-|:---:|:---:|
-| <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même kanban sur un écran de téléphone"> |
+<img src="docs/images/mobile.png" width="300" alt="The same kanban on a phone screen">
 
-L'interface suit la langue du navigateur : allemand, chinois simplifié, espagnol, français, portugais, et
-anglais pour toutes les autres. Le menu des préférences permet de choisir
-le mode jour ou nuit (celui du système par défaut), un thème de couleurs (Solarized, Gruvbox, Nord ou Dracula)
-et, pour le texte, les numéros de ligne et la coloration syntaxique : markdown, JSON, org-mode ou Java.
+The interface follows the browser's language: French, German, Portuguese, Simplified Chinese, Spanish, and
+English for all others. The preferences menu lets you choose
+day or night mode (the system's by default), a color theme (Solarized, Gruvbox, Nord or Dracula)
+and, for the text, line numbers and syntax highlighting: markdown, JSON, org-mode or Java.
 
-## Le format
+## The format
 
 ```markdown
-# Titre du kanban
+# Kanban title
 
-## Une colonne
+## A column
 
-- [ ] une carte
-      sa description, en retrait
-- [x] une carte terminée @Zoé @[Jean Paul]
-  - [ ] une sous-tâche
-  - [x] une autre, terminée
+- [ ] a card
+      its description, indented
+- [x] a finished card @Zoé @[Jean Paul]
+  - [ ] a subtask
+  - [x] another one, finished
 ```
 
-Seul le titre d'une carte est obligatoire. Les `@noms` en fin de titre sont les personnes assignées.
+Only a card's title is required. The `@names` at the end of the title are the people assigned.
 
-**Limites actuelles**
+**Current limitations**
 
-- Les fichiers org-mode s'éditent en texte seulement, sans kanban.
-- Si deux personnes déplacent la même carte au même instant, elle peut apparaître en double. Si l'une la
-  modifie pendant que l'autre la déplace, la modification peut être perdue.
+- Org-mode files can only be edited as text, without a kanban.
+- If two people move the same card at the same moment, it may appear twice. If one person edits it while
+  another moves it, the edit may be lost.
 
-La suite est dans [TODO.org](TODO.org).
+What comes next is in [TODO.org](TODO.org).
 
-## Pour les développeurs
+## For developers
 
-### API REST
+### REST API
 
-Documentation interactive sur `/swagger`, description OpenAPI sur `/api/openapi.json`.
+Interactive documentation at `/swagger`, OpenAPI description at `/api/openapi.json`.
 
 ```sh
 curl -X POST localhost:3000/api/docs -H 'content-type: application/json' \
-  -d '{"content": "## À faire\n\n- [ ] première carte\n"}'
+  -d '{"content": "## To do\n\n- [ ] first card\n"}'
 # → {"slug": "abc1-def2-ghi3", "url": "http://127.0.0.1:3000/abc1-def2-ghi3", ...}
 
-curl localhost:3000/abc1-def2-ghi3    # le texte du kanban
+curl localhost:3000/abc1-def2-ghi3    # the kanban's text
 ```
 
-| Route | Rôle |
+| Route | Purpose |
 |---|---|
-| `POST /api/docs` | créer un document |
-| `GET`, `PUT /api/docs/{slug}` | lire, remplacer le texte (`If-Match` évite d'écraser une version plus récente) |
-| `GET`, `PUT /api/me` | son identité, changer de nom |
-| `GET /{slug}` | page web dans un navigateur, texte brut avec `curl`, session temps réel en WebSocket |
+| `POST /api/docs` | create a document |
+| `GET`, `PUT /api/docs/{slug}` | read or replace the text (`If-Match` avoids overwriting a newer version) |
+| `GET`, `PUT /api/me` | your identity, change your name |
+| `GET /{slug}` | web page in a browser, plain text with `curl`, real-time session over WebSocket |
 
-### Éditer en temps réel
+### Real-time editing
 
-Le protocole est celui de `y-websocket`. Le texte partagé s'appelle **`content`** :
+The protocol is that of `y-websocket`. The shared text is named **`content`**:
 
 ```js
 const doc = new Y.Doc()
@@ -106,21 +106,21 @@ const provider = new WebsocketProvider('ws://localhost:3000', 'abc1-def2-ghi3', 
 const text = doc.getText('content')
 ```
 
-Pour écrire un client en Rust, ou un plugin pour votre IDE : [docs/ide.md](docs/ide.md).
+To write a client in Rust, or a plugin for your IDE: [docs/ide.md](docs/ide.md) (in French).
 
-- **Offline** : les modifications fusionnent à la reconnexion si le client a gardé son `Y.Doc`
-  (par exemple avec `y-indexeddb`).
-- **Identité** : chaque visiteur reçoit un nom, retenu par un cookie. Hors navigateur, garder le
-  `token` de `/api/me` (ou l'en-tête `x-user-token` du WebSocket) et le renvoyer avec
-  `Authorization: Bearer` ou `?token=`.
-- **Présence** : le serveur ajoute `user.name` et `user.color` si le client ne les fournit pas.
-- **Personnes du kanban** : la `Y.Map` partagée `people` (nom → couleur) retient qui l'a ouvert, hors du
-  texte. L'interface propose ces noms pour assigner une carte.
+- **Offline**: edits merge on reconnection if the client has kept its `Y.Doc`
+  (for example with `y-indexeddb`).
+- **Identity**: each visitor is given a name, remembered by a cookie. Outside a browser, keep the
+  `token` from `/api/me` (or the WebSocket's `x-user-token` header) and send it back with
+  `Authorization: Bearer` or `?token=`.
+- **Presence**: the server adds `user.name` and `user.color` if the client does not provide them.
+- **People on the kanban**: the shared `Y.Map` `people` (name → color) records who has opened it, outside
+  the text. The interface suggests these names when assigning a card.
 
-### Modifier le client web
+### Changing the web client
 
-La version compilée (`web/dist`) est versionnée : Node ne sert que pour changer `web/src`. Les traductions
-sont dans `web/src/lang`, un fichier par langue ; en ajouter une demande aussi une ligne dans `web/src/i18n.js`.
+The built version (`web/dist`) is committed: Node is only needed to change `web/src`. Translations
+are in `web/src/lang`, one file per language; adding one also takes a line in `web/src/i18n.js`.
 
 ```sh
 cd web && npm install && npm run build && npm test
@@ -130,34 +130,34 @@ cd web && npm install && npm run build && npm test
 
 ```sh
 cargo test
-cd tests/compat && npm install && npm test   # vrai client y-websocket, serveur déjà lancé (45 s)
+cd tests/compat && npm install && npm test   # real y-websocket client, server already running (45 s)
 ```
 
-## Héberger
+## Hosting
 
-Placez un reverse proxy TLS devant le serveur, puis lancez :
+Put a TLS reverse proxy in front of the server, then run:
 
 ```sh
-cargo run --release -- --public-url https://monsite.com --trust-proxy
+cargo run --release -- --public-url https://mysite.com --trust-proxy
 ```
 
-| Option | Variable | Défaut | Rôle |
+| Option | Variable | Default | Purpose |
 |---|---|---|---|
-| `--bind` | `FK_BIND` | `127.0.0.1:3000` | adresse d'écoute |
-| `--data-dir` | `FK_DATA_DIR` | `data` | dossier des kanbans |
-| `--public-url` | `FK_PUBLIC_URL` | `http://<bind>` | adresse publique, utilisée dans les liens |
-| `--trust-proxy` | `FK_TRUST_PROXY` | non | lire l'IP dans `X-Forwarded-For` ; seulement derrière un proxy |
-| `--max-total-bytes` | `FK_MAX_TOTAL_BYTES` | 10 Gio | taille du dossier au-delà de laquelle on ne peut plus créer de kanban |
-| `--max-conns-per-ip` | `FK_MAX_CONNS_PER_IP` | 100 | connexions simultanées par IP ; à augmenter pour une grande équipe derrière une même IP |
-| `--creations-per-day` | `FK_CREATIONS_PER_DAY` | 200 | créations de kanbans et changements de nom, par jour et par IP |
+| `--bind` | `FK_BIND` | `127.0.0.1:3000` | listening address |
+| `--data-dir` | `FK_DATA_DIR` | `data` | kanban directory |
+| `--public-url` | `FK_PUBLIC_URL` | `http://<bind>` | public address, used in links |
+| `--trust-proxy` | `FK_TRUST_PROXY` | no | read the IP from `X-Forwarded-For`; only behind a proxy |
+| `--max-total-bytes` | `FK_MAX_TOTAL_BYTES` | 10 GiB | directory size beyond which no more kanbans can be created |
+| `--max-conns-per-ip` | `FK_MAX_CONNS_PER_IP` | 100 | simultaneous connections per IP; raise it for a large team behind a single IP |
+| `--creations-per-day` | `FK_CREATIONS_PER_DAY` | 200 | kanban creations and name changes, per day and per IP |
 
-`--help` donne aussi les autres limites de débit, de taille et de connexions. Les kanbans existants restent
-modifiables quand le plafond est atteint : gardez de la marge sur le disque.
+`--help` also lists the other rate, size and connection limits. Existing kanbans can still be
+edited once the cap is reached: leave some headroom on the disk.
 
-**Données.** Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),
-enregistrés toutes les 2 secondes. Le `.yrs` fait référence : si le texte a été modifié hors du
-serveur, il est copié en `.bak` puis réécrit au chargement suivant. La fusion viendra plus tard.
+**Data.** For each document, `data/` contains the text (`.md` or `.org`) and the collaborative state (`.yrs`),
+saved every 2 seconds. The `.yrs` is authoritative: if the text was changed outside the
+server, it is copied to `.bak` and then rewritten at the next load. Merging will come later.
 
-## Construit avec
+## Built with
 
-[axum](https://github.com/tokio-rs/axum), [yrs](https://github.com/y-crdt/y-crdt), [Yjs](https://yjs.dev) et [CodeMirror](https://codemirror.net).
+[axum](https://github.com/tokio-rs/axum), [yrs](https://github.com/y-crdt/y-crdt), [Yjs](https://yjs.dev) and [CodeMirror](https://codemirror.net).

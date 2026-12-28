@@ -95,6 +95,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 4. **Après une coupure** : se reconnecter en gardant le même `Doc`, et tout fusionne.
 
 Pour un plugin écrit en JavaScript, comme ceux de VS Code, `yjs` et `y-websocket` font déjà la synchronisation :
-voir [l'exemple du README](../README.md#éditer-en-temps-réel).
+voir [l'exemple du README](../README.fr.md#éditer-en-temps-réel).
 
 > Le lien d'un document permet de le modifier : ne le mettez pas dans un dépôt public.
