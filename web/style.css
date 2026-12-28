@@ -124,10 +124,17 @@ header {
 #views { display: flex; gap: 4px; }
 #views [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-#text { min-height: 0; background: var(--panel); }
+#text { min-height: 0; background: var(--card); }
 #app[data-view=both] #text { border-right: 1px solid var(--line); }
 #text .cm-editor { height: 100%; }
-#app[data-view=text] #text .cm-scroller { padding-inline: max(0px, (100% - 80ch) / 2); }
+/* A sheet on the ground. Painted here because a background on the content would hide the selection. */
+#app[data-view=text] #text .cm-scroller {
+  padding-inline: max(0px, (100% - 84ch) / 2);
+  background:
+    linear-gradient(var(--card)) center / calc(100% - 2px) 100% no-repeat content-box,
+    linear-gradient(var(--line)) content-box,
+    var(--ground);
+}
 
 #board:focus { outline: none; }
 #board { display: flex; align-items: flex-start; gap: 12px; padding: 16px; overflow: auto; }

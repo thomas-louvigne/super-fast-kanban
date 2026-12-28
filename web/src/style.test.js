@@ -20,7 +20,7 @@ test('every palette is readable, day and night', () => {
     for (const mode of [1, 2]) {
       const colors = Object.fromEntries(
         [...body.matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\)/g)].map(m => [m[1], m[1 + mode]]))
-      const pairs = [['on-accent', 'accent'], ['warn', 'panel']]
+      const pairs = [['on-accent', 'accent'], ['warn', 'panel'], ['warn', 'card']]
       for (const text of ['ink', 'muted', 'accent']) for (const back of ['ground', 'panel', 'card']) pairs.push([text, back])
       for (const [text, back] of pairs) {
         const ratio = contrast(colors[text], colors[back])
