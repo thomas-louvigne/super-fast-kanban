@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addTask, append, bestName, mention, move, parse, readSlug, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, moveColumn, parse, readSlug, rewrite } from './board.js'
 
 const apply = (src, edits) =>
   edits.reduce((s, e) => s.slice(0, e.at) + e.insert + s.slice(e.at + e.remove), src)
@@ -55,6 +55,31 @@ test('every move keeps every line and lands where asked', () => {
       }
     }
   }
+})
+
+test('every column move keeps every line and lands where asked', () => {
+  const sorted = s => s.split(/\r?\n/).filter(Boolean).sort()
+  for (const src of [SRC, SRC + '\n\n', SRC.replaceAll('\n', '\r\n'), '## A\n## B\n- [ ] x\n# Titre\ntexte\n## C']) {
+    const { columns } = parse(src)
+    for (const column of columns) {
+      for (const before of [...columns, undefined]) {
+        const names = columns.filter(c => c !== column).map(c => c.name)
+        const at = before ? columns.filter(c => c !== column).indexOf(before) : names.length
+        const result = moveColumn(src, columns, column, before)
+        if (!result) continue
+        const out = apply(src, result.edits)
+        assert.deepEqual(sorted(out), sorted(src))
+        names.splice(at, 0, column.name)
+        assert.deepEqual(parse(out).columns.map(c => c.name), names)
+        assert.equal(parse(out).columns[at].start, result.start)
+        assert.deepEqual(parse(out).columns[at].cards.map(c => c.title), column.cards.map(c => c.title))
+      }
+    }
+  }
+  const open = '## A\n\n## B\n```\ncode'
+  const [a, b] = parse(open).columns
+  assert.equal(moveColumn(open, [a, b], b, a), null)
+  assert.equal(moveColumn(open, [a, b], a, undefined), null)
 })
 
 test('append after a paragraph or without final newline', () => {

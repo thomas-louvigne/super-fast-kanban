@@ -1,11 +1,11 @@
 :root {
   color-scheme: light dark;
-  --ground: light-dark(#f0ecf8, #150e26);
-  --panel: light-dark(#faf8fd, #1c1432);
-  --card: light-dark(#ffffff, #281d45);
-  --line: light-dark(#d5cbe8, #46386e);
-  --ink: light-dark(#1f1240, #efeaf9);
-  --muted: light-dark(#5d5273, #b3a7cd);
+  --ground: light-dark(#f0ecf8, #18181a);
+  --panel: light-dark(#faf8fd, #1f1f22);
+  --card: light-dark(#ffffff, #29292d);
+  --line: light-dark(#d5cbe8, #45454c);
+  --ink: light-dark(#1f1240, #ececee);
+  --muted: light-dark(#5d5273, #a9a9b1);
   --accent: light-dark(#6a44b8, #b99df2);
   --on-accent: light-dark(#ffffff, #1f1240);
   --warn: light-dark(#94420a, #f0a56b);
@@ -36,11 +36,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #home h1 { font-size: clamp(2.75rem, 13vw, 4.5rem); line-height: 1.05; letter-spacing: -.03em; }
 #home h2 { margin-top: 8px; font-size: 1.35rem; line-height: 1.25; text-wrap: balance; }
 #home p { margin: 12px 0 28px; color: var(--muted); font-size: 1.05rem; text-wrap: balance; }
-#create { padding: 10px 24px; font-size: 1.1rem; }
+#new { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+#new button { padding: 10px 24px; font-size: 1.1rem; }
 #open { display: flex; flex-wrap: wrap; gap: 8px; max-width: 34rem; margin: 40px auto 0; }
 #open label { flex-basis: 100%; text-wrap: balance; color: var(--muted); }
 #open input { flex: 1; min-width: 0; }
-#home nav { display: flex; justify-content: center; gap: 24px; margin-top: 48px; }
+#home nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 48px; }
 #home a { color: var(--accent); text-underline-offset: 3px; }
 
 /* The button shows the theme it switches to. */
@@ -95,6 +96,10 @@ header {
 .head { display: flex; align-items: flex-start; gap: 4px; padding: 0 0 8px 4px; }
 .head h2 { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-size: 1rem; }
 .head > input { flex: 1; min-width: 0; }
+.head h2 { cursor: grab; }
+.column.dragged { opacity: .45; }
+.column.drop-before { box-shadow: -8px 0 0 -5px var(--accent); }
+.column.drop-end { box-shadow: 8px 0 0 -5px var(--accent); }
 .column h2 span { flex: none; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .cards { min-height: 40px; padding: 0 0 8px; list-style: none; border-radius: 6px; }
 .cards.drop-end { box-shadow: 0 2px 0 var(--accent); }

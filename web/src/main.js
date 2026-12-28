@@ -8,7 +8,7 @@ import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
-import { addTask, append, bestName, mention, move, parse, patch, readSlug, rewrite } from './board.js'
+import { addTask, append, bestName, mention, move, moveColumn, parse, patch, readSlug, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
 
 translatePage()
@@ -50,26 +50,29 @@ showTheme()
 const TEMPLATE = `# ${t('New Kanban')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
 const slug = location.pathname.slice(1)
 
-$('create').onclick = async () => {
-  $('create').disabled = true
+async function create(content) {
+  const buttons = $('new').children
+  for (const button of buttons) button.disabled = true
   try {
-    const res = await fetch('/api/docs', json('POST', { content: TEMPLATE }))
+    const res = await fetch('/api/docs', json('POST', { content }))
     if (res.ok) return location.assign('/' + (await res.json()).slug)
     $('home-message').textContent = res.status === 429
-      ? t('Too many boards created in a row. Try again in a minute.')
-      : t('The server could not create the board. Try again later.')
+      ? t('Too many documents created in a row. Try again in a minute.')
+      : t('The server could not create the document. Try again later.')
   } catch {
     $('home-message').textContent = t('Server unreachable. Check your connection and try again.')
   }
-  $('create').disabled = false
+  for (const button of buttons) button.disabled = false
 }
+$('create').onclick = () => create(TEMPLATE)
+$('create-text').onclick = () => create(`# ${t('New document')}\n\n`)
 
 $('link').oninput = () => $('link').setCustomValidity('')
 $('open').onsubmit = event => {
   event.preventDefault()
   const slug = readSlug($('link').value)
   if (slug) return location.assign('/' + slug)
-  $('link').setCustomValidity(t('This is not a board link. It ends with a code such as abc1-def2-ghi3.'))
+  $('link').setCustomValidity(t('This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.'))
   $('link').reportValidity()
 }
 
@@ -84,16 +87,16 @@ else {
     const [doc, me] = await Promise.all([fetch('/api/docs/' + slug), fetch('/api/me')])
     if (doc.status === 404) {
       $('link').value = slug
-      home(t('This board does not exist. Check the link, or create a new board.'))
+      home(t('This document does not exist. Check the link, or create a new one.'))
     }
-    else if (!doc.ok || !me.ok) home(t('The board could not be opened. Reload the page in a moment.'))
-    else open((await doc.json()).format, await me.json())
+    else if (!doc.ok || !me.ok) home(t('The document could not be opened. Reload the page in a moment.'))
+    else open(await doc.json(), await me.json())
   } catch {
     home(t('Server unreachable. Check your connection and reload the page.'))
   }
 }
 
-function open(format, me) {
+function open({ format, content }, me) {
   const doc = new Y.Doc()
   const text = doc.getText('content')
   // Keeps offline edits if the tab is closed before reconnecting.
@@ -116,7 +119,7 @@ function open(format, me) {
       keymap.of([...yUndoManagerKeymap, ...defaultKeymap]),
       drawSelection(),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ 'aria-label': t('Board text') }),
+      EditorView.contentAttributes.of({ 'aria-label': t('Document text') }),
       format === 'md' ? markdown() : [],
       syntaxHighlighting(HighlightStyle.define([
         { tag: tags.heading, fontWeight: '700' },
@@ -226,7 +229,7 @@ function open(format, me) {
     $('status').className = online ? '' : 'warn'
     $('status').textContent = (
       online ? t('Online')
-        : full ? t('Board full: your latest additions are not shared. Delete some text.')
+        : full ? t('Document full: your latest additions are not shared. Delete some text.')
           : t('Offline: your changes will be sent when you reconnect'))
   }
   const flash = (message, undoable = false) => {
@@ -257,7 +260,8 @@ function open(format, me) {
   for (const b of $('views').children) {
     b.onclick = () => show(localStorage.view = b.dataset.view)
   }
-  show(format === 'md' ? localStorage.view ?? 'board' : 'text')
+  // Without columns it is a plain document, whoever opens its link.
+  show(format === 'md' && parse(content).columns.length ? localStorage.view ?? 'board' : 'text')
 
   // --- Board
   // Elements refer to the text through a Yjs position, which follows its
@@ -277,6 +281,7 @@ function open(format, me) {
     return {
       src,
       board,
+      columns,
       column: pos => find(columns, pos),
       card: pos => find(columns.flatMap(c => c.cards), pos),
       task: pos => find(columns.flatMap(c => c.cards).flatMap(c => c.tasks), pos),
@@ -310,7 +315,7 @@ function open(format, me) {
     e.preventDefault()
   })
 
-  let dragged = null, drop = null, focusNext = null, editing = null, adding = null
+  let dragged = null, draggedColumn = null, drop = null, focusNext = null, editing = null, adding = null
 
   function moveCard(cardPos, columnPos, beforePos) {
     const now = current()
@@ -321,6 +326,19 @@ function open(format, me) {
     if (!result) return
     edit(result.edits, t('Card moved to {}', column.name))
     focusNext = key(position(result.start))
+  }
+
+  function placeColumn(node, beforePos) {
+    // Its cards get new positions: an open form would lose track of its own.
+    if (node.contains(editing?.node)) editing.save()
+    const now = current()
+    const column = now.column(node.pos), before = beforePos && now.column(beforePos)
+    if (!column || (beforePos && !before)) return
+    const result = moveColumn(now.src, now.columns, column, before)
+    if (!result) return
+    edit(result.edits, t('Column moved'))
+    // Keeps the element, with the card title being typed in it.
+    node.dataset.key = key(position(result.start))
   }
 
   function goTo(pos) {
@@ -612,6 +630,26 @@ function open(format, me) {
     for (const n of document.querySelectorAll('.drop-before, .drop-end')) n.classList.remove('drop-before', 'drop-end')
   }
 
+  // On the whole board, so that a column can be dropped between or past the others.
+  $('board').ondragover = e => {
+    if (!draggedColumn) return
+    e.preventDefault()
+    clearDrop()
+    const before = [...$('columns').children].find(c => {
+      const box = c.getBoundingClientRect()
+      return e.clientX < box.left + box.width / 2
+    })
+    drop = { before: before?.pos }
+    if (before) before.classList.add('drop-before')
+    else $('columns').lastElementChild.classList.add('drop-end')
+  }
+  $('board').ondragleave = e => { if (draggedColumn && !$('board').contains(e.relatedTarget)) clearDrop() }
+  $('board').ondrop = e => {
+    if (!draggedColumn || !drop) return
+    e.preventDefault()
+    placeColumn(draggedColumn, drop.before)
+  }
+
   /** Gives `parent` these children without touching the ones already in place. */
   function sync(parent, nodes) {
     const wanted = new Set(nodes)
@@ -633,6 +671,9 @@ function open(format, me) {
       })
       const more = menuButton('', () => [
         [t('Rename'), startRename],
+        ...(node.previousElementSibling ? [[t('Move left'), () => placeColumn(node, node.previousElementSibling?.pos)]] : []),
+        ...(node.nextElementSibling
+          ? [[t('Move right'), () => placeColumn(node, node.nextElementSibling?.nextElementSibling?.pos)]] : []),
         [t('Delete column and its cards'), () => {
           const now = current().column(node.pos)
           if (now) edit([{ at: now.start, remove: now.end - now.start, insert: '' }], t('Column deleted'))
@@ -640,6 +681,21 @@ function open(format, me) {
       ])
       node = el('section', { className: 'column' },
         el('div', { className: 'head' }, heading, more), el('ul', { className: 'cards' }), form)
+      heading.draggable = true
+      heading.ondragstart = e => {
+        draggedColumn = node
+        const box = node.getBoundingClientRect()
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', name.textContent)
+        e.dataTransfer.setDragImage(node, e.clientX - box.left, e.clientY - box.top)
+        node.classList.add('dragged')
+      }
+      heading.ondragend = () => {
+        draggedColumn = null
+        node.classList.remove('dragged')
+        clearDrop()
+        draw()
+      }
       form.onsubmit = e => {
         e.preventDefault()
         const now = current(), target = now.column(node.pos), title = input.value.trim()
@@ -694,7 +750,7 @@ function open(format, me) {
 
   function draw() {
     // Redrawing would cancel a drag in progress; `ondragend` catches up.
-    if (dragged) return
+    if (dragged || draggedColumn) return
     drawUsers()
     const { title, columns } = format === 'md' ? parse(text.toString()) : { columns: [] }
     $('title').firstChild.disabled = format !== 'md'
@@ -702,7 +758,7 @@ function open(format, me) {
     document.title = `${title || t('Untitled')} · super-fast-kanban`
     $('add-column').hidden = format !== 'md'
     $('hint').textContent = format !== 'md'
-      ? t('The board only reads markdown for now. Edit this org-mode file in the text.')
+      ? t('The kanban only reads markdown for now. Edit this org-mode file in the text.')
       : columns.length ? ''
         : provider.synced || text.length ? t('Add a column here, or write “## To do” in the text.')
           : t('Loading…')
@@ -731,7 +787,9 @@ function open(format, me) {
       if (home && adding.node.parentNode !== home) home.append(adding.node)
       if (active === adding.node) return adding.node.focus()
     }
-    if (!inBoard || (active !== document.body && active.isConnected)) return
+    if (!inBoard) return
+    // Moving an element in the page takes the focus away from it.
+    if (active !== document.body && active.isConnected) return active.focus()
     const target = [...document.querySelectorAll('.card')].find(c => c.dataset.key === focusKey)
     const row = target?.querySelectorAll('.tasks li')[rank ?? -1]
     ;((row ?? target)?.querySelector(row && selector === '.name' ? '.rename' : selector) ?? $('board')).focus()
@@ -742,7 +800,7 @@ function open(format, me) {
     rename($('title'), t('Rename'), board.title, next => {
       const now = current().board
       edit([now.title ? patch(now.titleAt, now.title, next) : { at: 0, remove: 0, insert: `# ${next}\n\n` }],
-        t('Board renamed'))
+        t('Title changed'))
     })
   }
 

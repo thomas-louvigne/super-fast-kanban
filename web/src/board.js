@@ -158,8 +158,30 @@ export function move(src, card, column, before) {
   const insertion = before
     ? { at, remove: 0, insert: block, start: at }
     : append(src, column, block)
-  // Last first, so that offsets stay valid while applying.
-  const edits = at > card.start ? [insertion, removal] : [removal, insertion]
-  const start = insertion.start - (at > card.start ? removal.remove : 0)
-  return { edits, start }
+  return relocate(removal, insertion)
+}
+
+/** Moves a column, with all its text, before another one, or to the end. */
+export function moveColumn(src, columns, column, before) {
+  const last = columns.at(-1)
+  if (before === column || before === columns[columns.indexOf(column) + 1]) return null
+  // A code block left open in the last column would swallow what gets placed after it.
+  const open = parse(src.slice(last.start) + '\n## x').columns.length < 2
+  if (open && (column === last || !before)) return null
+  const block = lines(src.slice(column.start, column.end))
+  const blank = src.slice(column.end).match(/^(?:[^\S\n]*\n)*/)[0]
+  const removal = { at: column.start, remove: column.end - column.start + blank.length, insert: '' }
+  const gap = src[last.end - 1] === '\n' ? '\n' : '\n\n'
+  return relocate(removal, before
+    ? { at: before.start, remove: 0, insert: block + '\n', start: before.start }
+    : { at: last.end, remove: 0, insert: gap + block, start: last.end + gap.length })
+}
+
+/** Orders both edits last first, so that offsets stay valid while applying. */
+function relocate(removal, insertion) {
+  const later = insertion.at > removal.at
+  return {
+    edits: later ? [insertion, removal] : [removal, insertion],
+    start: insertion.start - (later ? removal.remove : 0),
+  }
 }

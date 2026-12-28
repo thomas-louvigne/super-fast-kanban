@@ -6,18 +6,18 @@
 
 **Un kanban à plusieurs, sans compte, dans un simple fichier texte.**
 
-Créez un tableau, envoyez son lien : chacun le modifie en direct, depuis le tableau ou depuis le texte markdown.
+Créez un kanban, envoyez son lien : chacun le modifie en direct, depuis le kanban ou depuis le texte markdown.
 
-![Le texte markdown et le tableau côte à côte, avec le curseur d'une autre personne dans le texte](docs/images/tableau-et-texte.png)
+![Le texte markdown et le kanban côte à côte, avec le curseur d'une autre personne dans le texte](docs/images/tableau-et-texte.png)
 
 - **Le lien suffit.** Ni compte, ni mot de passe : chaque visiteur reçoit un nom, qu'il peut changer.
 - **En direct.** Les modifications, les curseurs et les personnes présentes apparaissent aussitôt.
-- **Deux vues, un seul fichier.** Le tableau se passe de markdown ; le texte reste lisible et modifiable à la main.
-- **Même hors ligne.** Un tableau ouvert reste modifiable sans connexion, et tout fusionne à son retour.
+- **Deux vues, un seul fichier.** Le kanban se passe de markdown ; le texte reste lisible et modifiable à la main.
+- **Même hors ligne.** Un kanban ouvert reste modifiable sans connexion, et tout fusionne à son retour.
 - **Ouvert aux autres logiciels.** Protocole Yjs en WebSocket pour éditer en direct, API REST pour le reste.
 
 > [!WARNING]
-> Toute personne qui a le lien d'un tableau peut le lire **et le modifier**. Le projet est jeune : gardez une
+> Toute personne qui a le lien d'un kanban peut le lire **et le modifier**. Le projet est jeune : gardez une
 > sauvegarde de ce qui compte.
 
 ## Démarrer
@@ -30,19 +30,21 @@ cd super-fast-kanban
 cargo run --release
 ```
 
-Ouvrez ensuite <http://127.0.0.1:3000> et créez un tableau, ou collez le lien d'un tableau existant.
+Ouvrez ensuite <http://127.0.0.1:3000> et créez un kanban ou un fichier markdown, ou collez le lien
+d'un document existant.
 
-## Le tableau
+## Le kanban
 
-![Un tableau de trois colonnes avec des sous-tâches et les initiales des personnes assignées](docs/images/tableau.png)
+![Un kanban de trois colonnes avec des sous-tâches et les initiales des personnes assignées](docs/images/tableau.png)
 
 - Glissez une carte pour la déplacer, double-cliquez pour l'ouvrir.
+- Glissez une colonne par son titre pour changer l'ordre, ou passez par son menu « … ».
 - Le menu « … » permet d'ajouter des sous-tâches, d'assigner la carte ou de la supprimer.
-- **Utilisateurs** liste les personnes du tableau, avec celles en ligne et leur nombre de cartes.
+- **Utilisateurs** liste les personnes du kanban, avec celles en ligne et leur nombre de cartes.
 
 | Assigner : <kbd>Tab</kbd> complète le nom | Sur téléphone |
 |:---:|:---:|
-| <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même tableau sur un écran de téléphone"> |
+| <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même kanban sur un écran de téléphone"> |
 
 L'interface suit la langue du navigateur : allemand, chinois simplifié, espagnol, français, portugais, et
 anglais pour toutes les autres. Le thème, jour ou nuit, suit celui du système ; un bouton permet de choisir
@@ -51,7 +53,7 @@ l'autre.
 ## Le format
 
 ```markdown
-# Titre du tableau
+# Titre du kanban
 
 ## Une colonne
 
@@ -66,8 +68,7 @@ Seul le titre d'une carte est obligatoire. Les `@noms` en fin de titre sont les 
 
 **Limites actuelles**
 
-- L'ordre des colonnes se change dans le texte.
-- Les fichiers org-mode s'éditent en texte seulement, sans tableau.
+- Les fichiers org-mode s'éditent en texte seulement, sans kanban.
 - Si deux personnes déplacent la même carte au même instant, elle peut apparaître en double. Si l'une la
   modifie pendant que l'autre la déplace, la modification peut être perdue.
 
@@ -84,7 +85,7 @@ curl -X POST localhost:3000/api/docs -H 'content-type: application/json' \
   -d '{"content": "## À faire\n\n- [ ] première carte\n"}'
 # → {"slug": "abc1-def2-ghi3", "url": "http://127.0.0.1:3000/abc1-def2-ghi3", ...}
 
-curl localhost:3000/abc1-def2-ghi3    # le texte du tableau
+curl localhost:3000/abc1-def2-ghi3    # le texte du kanban
 ```
 
 | Route | Rôle |
@@ -104,13 +105,15 @@ const provider = new WebsocketProvider('ws://localhost:3000', 'abc1-def2-ghi3', 
 const text = doc.getText('content')
 ```
 
+Pour écrire un client en Rust, ou un plugin pour votre IDE : [docs/ide.md](docs/ide.md).
+
 - **Offline** : les modifications fusionnent à la reconnexion si le client a gardé son `Y.Doc`
   (par exemple avec `y-indexeddb`).
 - **Identité** : chaque visiteur reçoit un nom, retenu par un cookie. Hors navigateur, garder le
   `token` de `/api/me` (ou l'en-tête `x-user-token` du WebSocket) et le renvoyer avec
   `Authorization: Bearer` ou `?token=`.
 - **Présence** : le serveur ajoute `user.name` et `user.color` si le client ne les fournit pas.
-- **Personnes du tableau** : la `Y.Map` partagée `people` (nom → couleur) retient qui l'a ouvert, hors du
+- **Personnes du kanban** : la `Y.Map` partagée `people` (nom → couleur) retient qui l'a ouvert, hors du
   texte. L'interface propose ces noms pour assigner une carte.
 
 ### Modifier le client web
@@ -140,14 +143,14 @@ cargo run --release -- --public-url https://monsite.com --trust-proxy
 | Option | Variable | Défaut | Rôle |
 |---|---|---|---|
 | `--bind` | `FK_BIND` | `127.0.0.1:3000` | adresse d'écoute |
-| `--data-dir` | `FK_DATA_DIR` | `data` | dossier des tableaux |
+| `--data-dir` | `FK_DATA_DIR` | `data` | dossier des kanbans |
 | `--public-url` | `FK_PUBLIC_URL` | `http://<bind>` | adresse publique, utilisée dans les liens |
 | `--trust-proxy` | `FK_TRUST_PROXY` | non | lire l'IP dans `X-Forwarded-For` ; seulement derrière un proxy |
-| `--max-total-bytes` | `FK_MAX_TOTAL_BYTES` | 10 Gio | taille du dossier au-delà de laquelle on ne peut plus créer de tableau |
+| `--max-total-bytes` | `FK_MAX_TOTAL_BYTES` | 10 Gio | taille du dossier au-delà de laquelle on ne peut plus créer de kanban |
 | `--max-conns-per-ip` | `FK_MAX_CONNS_PER_IP` | 100 | connexions simultanées par IP ; à augmenter pour une grande équipe derrière une même IP |
-| `--creations-per-day` | `FK_CREATIONS_PER_DAY` | 200 | créations de tableaux et changements de nom, par jour et par IP |
+| `--creations-per-day` | `FK_CREATIONS_PER_DAY` | 200 | créations de kanbans et changements de nom, par jour et par IP |
 
-`--help` donne aussi les autres limites de débit, de taille et de connexions. Les tableaux existants restent
+`--help` donne aussi les autres limites de débit, de taille et de connexions. Les kanbans existants restent
 modifiables quand le plafond est atteint : gardez de la marge sur le disque.
 
 **Données.** Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),

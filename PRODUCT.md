@@ -31,12 +31,12 @@ Sharing without an account: one link per document, a generated name on arrival, 
 - Columns are `## Heading`, cards are `- [ ] title`. Only the title is required; the indented description, subtasks (indented `- [ ]` lines) and assignees (`@name` or `@[full name]` ending the title) are optional.
 - Suggested assignees are the people who opened that board, never those of other boards. A renamed person's cards follow, on each board when they next open it.
 - Org-mode files are editable as text; their board is not built yet.
-- Cards and columns can be edited, renamed and deleted from the board. Reordering columns happens in the text.
+- Cards and columns can be edited, renamed, reordered and deleted from the board.
 - Later: merging edits made to files outside the server, editor plugins, version history.
 
 ## Brand Commitments
 
-Working name: super-fast-kanban. The interface is in English, with French, German, Spanish, Brazilian Portuguese and Simplified Chinese translations, chosen from the browser languages. New boards are created in that language. The logo is a masked wombat with a cape, rushing forward, on the purple disc and with the coral ribbon shared by Mince-mail and Orgamnesia. The interface takes its purple from the logo, in a day and a night theme.
+Working name: super-fast-kanban. The interface is in English, with French, German, Spanish, Brazilian Portuguese and Simplified Chinese translations, chosen from the browser languages. New boards are created in that language. The logo is a masked wombat with a cape, rushing forward, on the purple disc and with the coral ribbon shared by Mince-mail and Orgamnesia. The interface takes its purple accent from the logo, in a day theme and a neutral grey night theme.
 
 ## Evidence on Hand
 

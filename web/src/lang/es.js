@@ -1,18 +1,20 @@
 export default {
   'Super-Fast-Kanban': 'Super-Fast-Kanban',
   'A kanban in a text file': 'Un kanban en un archivo de texto',
-  'Create a board, share its link, edit it together. No account needed.':
-    'Crea un tablero, comparte su enlace y edítalo en grupo. Sin necesidad de cuenta.',
-  'Create a board': 'Crear un tablero',
-  'Or open a board with its link or code, such as abc1-def2-ghi3':
-    'O abre un tablero con su enlace o su código, como abc1-def2-ghi3',
+  'Create a kanban or a markdown file, share its link, edit it together. No account needed.':
+    'Crea un kanban o un archivo markdown, comparte su enlace y edítalo en grupo. Sin necesidad de cuenta.',
+  'Create a kanban': 'Crear un kanban',
+  'Create a shared markdown': 'Crear un markdown compartido',
+  'Or open a kanban or a markdown file with its link or code, such as abc1-def2-ghi3':
+    'O abre un kanban o un archivo markdown con su enlace o su código, como abc1-def2-ghi3',
   'Open': 'Abrir',
   'Day theme': 'Tema claro',
   'Night theme': 'Tema oscuro',
+  'Use it in your IDE': 'Usar en tu IDE',
   'Swagger / API': 'Swagger / API',
   'GitHub': 'GitHub',
-  'This is not a board link. It ends with a code such as abc1-def2-ghi3.':
-    'Esto no es un enlace de tablero. Termina con un código como abc1-def2-ghi3.',
+  'This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.':
+    'Esto no es un enlace de kanban ni de archivo markdown. Termina con un código como abc1-def2-ghi3.',
   'People online': 'Personas conectadas',
   'Your name': 'Tu nombre',
   'Users': 'Usuarios',
@@ -21,31 +23,32 @@ export default {
   'Name changed': 'Nombre cambiado',
   'Copy link': 'Copiar enlace',
   'View': 'Vista',
-  'Board': 'Tablero',
+  'Kanban': 'Kanban',
   'Text': 'Texto',
   'New column': 'Nueva columna',
   'New Kanban': 'Nuevo Kanban',
+  'New document': 'Nuevo documento',
   'To do': 'Por hacer',
   'First card': 'Primera tarjeta',
   'In progress': 'En curso',
   'Done': 'Hecho',
-  'Too many boards created in a row. Try again in a minute.':
-    'Has creado demasiados tableros seguidos. Inténtalo de nuevo en un minuto.',
-  'The server could not create the board. Try again later.':
-    'El servidor no ha podido crear el tablero. Inténtalo más tarde.',
+  'Too many documents created in a row. Try again in a minute.':
+    'Has creado demasiados documentos seguidos. Inténtalo de nuevo en un minuto.',
+  'The server could not create the document. Try again later.':
+    'El servidor no ha podido crear el documento. Inténtalo más tarde.',
   'Server unreachable. Check your connection and try again.':
     'No se puede acceder al servidor. Comprueba tu conexión e inténtalo de nuevo.',
-  'This board does not exist. Check the link, or create a new board.':
-    'Este tablero no existe. Comprueba el enlace o crea un tablero nuevo.',
-  'The board could not be opened. Reload the page in a moment.':
-    'No se ha podido abrir el tablero. Recarga la página en un momento.',
+  'This document does not exist. Check the link, or create a new one.':
+    'Este documento no existe. Comprueba el enlace o crea uno nuevo.',
+  'The document could not be opened. Reload the page in a moment.':
+    'No se ha podido abrir el documento. Recarga la página en un momento.',
   'Server unreachable. Check your connection and reload the page.':
     'No se puede acceder al servidor. Comprueba tu conexión y recarga la página.',
-  'Board text': 'Texto del tablero',
+  'Document text': 'Texto del documento',
   'Your name could not be changed.': 'No se ha podido cambiar tu nombre.',
   'Online': 'En línea',
-  'Board full: your latest additions are not shared. Delete some text.':
-    'Tablero lleno: lo último que has añadido no se comparte. Borra algo de texto.',
+  'Document full: your latest additions are not shared. Delete some text.':
+    'Documento lleno: lo último que has añadido no se comparte. Borra algo de texto.',
   'Offline: your changes will be sent when you reconnect':
     'Sin conexión: tus cambios se enviarán cuando vuelvas a conectarte',
   'Connecting…': 'Conectando…',
@@ -61,6 +64,8 @@ export default {
   'Delete': 'Eliminar',
   'Delete column and its cards': 'Eliminar la columna y sus tarjetas',
   'Move to {}': 'Mover a {}',
+  'Move left': 'Mover a la izquierda',
+  'Move right': 'Mover a la derecha',
   'See in the text': 'Ver en el texto',
   'Actions: {}': 'Acciones: {}',
   'Title': 'Título',
@@ -82,14 +87,15 @@ export default {
   'Card deleted': 'Tarjeta eliminada',
   'Column added': 'Columna añadida',
   'Column renamed': 'Nombre de la columna cambiado',
+  'Column moved': 'Columna movida',
   'Column deleted': 'Columna eliminada',
-  'Board renamed': 'Nombre del tablero cambiado',
+  'Title changed': 'Título cambiado',
   'Someone moved or deleted this card. Saving will add it again.':
     'Alguien ha movido o eliminado esta tarjeta. Al guardarla, se añadirá de nuevo.',
   'Add a card': 'Añadir una tarjeta',
   'Add a card to {}': 'Añadir una tarjeta a {}',
-  'The board only reads markdown for now. Edit this org-mode file in the text.':
-    'Por ahora, el tablero solo lee markdown. Edita este archivo org-mode en el texto.',
+  'The kanban only reads markdown for now. Edit this org-mode file in the text.':
+    'Por ahora, el kanban solo lee markdown. Edita este archivo org-mode en el texto.',
   'Add a column here, or write “## To do” in the text.':
     'Añade una columna aquí o escribe «## Por hacer» en el texto.',
   'Loading…': 'Cargando…',
