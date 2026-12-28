@@ -14,12 +14,56 @@
   background: var(--ground);
   accent-color: var(--accent);
 }
+[data-palette=solarized] {
+  --ground: light-dark(#eee8d5, #002b36);
+  --panel: light-dark(#f6efdc, #073642);
+  --card: light-dark(#fdf6e3, #0d4250);
+  --line: light-dark(#d3cbb5, #2f6572);
+  --ink: light-dark(#073642, #eee8d5);
+  --muted: light-dark(#4f646b, #a9b7b7);
+  --accent: light-dark(#1a6496, #6cb8ee);
+  --on-accent: light-dark(#ffffff, #002b36);
+  --warn: light-dark(#9c3c0c, #f2a679);
+}
+[data-palette=gruvbox] {
+  --ground: light-dark(#ebdbb2, #282828);
+  --panel: light-dark(#f2e5bc, #32302f);
+  --card: light-dark(#fbf1c7, #3c3836);
+  --line: light-dark(#cdbb93, #665c54);
+  --ink: light-dark(#282828, #ebdbb2);
+  --muted: light-dark(#5c524b, #bdae93);
+  --accent: light-dark(#8f3f02, #fabd2f);
+  --on-accent: light-dark(#ffffff, #282828);
+  --warn: light-dark(#9d0006, #fe9a4a);
+}
+[data-palette=nord] {
+  --ground: light-dark(#e5e9f0, #2e3440);
+  --panel: light-dark(#eceff4, #343b49);
+  --card: light-dark(#ffffff, #3b4252);
+  --line: light-dark(#c3ccdb, #5b657e);
+  --ink: light-dark(#2e3440, #eceff4);
+  --muted: light-dark(#4c566a, #b8c0cf);
+  --accent: light-dark(#41618c, #88c0d0);
+  --on-accent: light-dark(#ffffff, #2e3440);
+  --warn: light-dark(#97432a, #ebcb8b);
+}
+[data-palette=dracula] {
+  --ground: light-dark(#f3eedb, #282a36);
+  --panel: light-dark(#faf5e4, #2f3140);
+  --card: light-dark(#fffbeb, #383a4c);
+  --line: light-dark(#d6cfb6, #5d617b);
+  --ink: light-dark(#1f1f1f, #f8f8f2);
+  --muted: light-dark(#5f5a42, #b9bdd3);
+  --accent: light-dark(#a3144d, #ff79c6);
+  --on-accent: light-dark(#ffffff, #282a36);
+  --warn: light-dark(#94420a, #ffb86c);
+}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button, input, textarea { font: inherit; color: inherit; }
-button, input, textarea {
+button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select, textarea {
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -44,12 +88,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #home nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 48px; }
 #home a { color: var(--accent); text-underline-offset: 3px; }
 
-/* The button shows the theme it switches to. */
 [data-theme=light] { color-scheme: light; }
 [data-theme=dark] { color-scheme: dark; }
-.theme { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
-#home .theme { position: absolute; top: 16px; right: 24px; }
-[data-theme=light] .sun, [data-theme=dark] .moon { display: none; }
+.show-prefs { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+#home .show-prefs { position: absolute; top: 16px; right: 24px; }
 
 #app {
   height: 100dvh;
@@ -85,7 +127,7 @@ header {
 #text { min-height: 0; background: var(--panel); }
 #app[data-view=both] #text { border-right: 1px solid var(--line); }
 #text .cm-editor { height: 100%; }
-#app[data-view=text] #text .cm-content { max-width: 80ch; margin: 0 auto; }
+#app[data-view=text] #text .cm-scroller { padding-inline: max(0px, (100% - 80ch) / 2); }
 
 #board:focus { outline: none; }
 #board { display: flex; align-items: flex-start; gap: 12px; padding: 16px; overflow: auto; }
@@ -178,7 +220,7 @@ header {
 .editor textarea { field-sizing: content; min-height: 4.5em; max-height: 40vh; resize: vertical; }
 .editor form div { display: flex; gap: 8px; }
 
-#menu, #users {
+#menu, #users, #prefs {
   position: fixed;
   inset: auto;
   min-width: 200px;
@@ -192,6 +234,8 @@ header {
   color: inherit;
   box-shadow: 0 6px 20px rgb(0 0 0 / .2);
 }
+#prefs label { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; padding: 4px 8px; }
+#prefs input { width: 18px; height: 18px; }
 #users ul { padding: 4px 8px; list-style: none; }
 #users li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 #users i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }

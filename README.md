@@ -47,8 +47,9 @@ d'un document existant.
 | <img src="docs/images/assigner.png" width="300" alt="Formulaire d'une carte avec deux personnes en cours d'assignation"> | <img src="docs/images/mobile.png" width="300" alt="Le même kanban sur un écran de téléphone"> |
 
 L'interface suit la langue du navigateur : allemand, chinois simplifié, espagnol, français, portugais, et
-anglais pour toutes les autres. Le thème, jour ou nuit, suit celui du système ; un bouton permet de choisir
-l'autre.
+anglais pour toutes les autres. Le menu des préférences permet de choisir
+le mode jour ou nuit (celui du système par défaut), un thème de couleurs (Solarized, Gruvbox, Nord ou Dracula)
+et, pour le texte, les numéros de ligne et la coloration syntaxique : markdown, JSON, org-mode ou Java.
 
 ## Le format
 

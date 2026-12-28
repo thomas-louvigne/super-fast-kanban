@@ -1,15 +1,14 @@
 import { autocompletion } from '@codemirror/autocomplete'
 import { defaultKeymap } from '@codemirror/commands'
-import { markdown } from '@codemirror/lang-markdown'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorView, drawSelection, keymap } from '@codemirror/view'
-import { tags } from '@lezer/highlight'
+import { Compartment } from '@codemirror/state'
+import { EditorView, drawSelection, keymap, lineNumbers } from '@codemirror/view'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
 import { addTask, append, bestName, mention, move, moveColumn, parse, patch, readSlug, rewrite } from './board.js'
 import { t, translatePage } from './i18n.js'
+import { SYNTAXES, coloring } from './syntax.js'
 
 translatePage()
 
@@ -25,27 +24,43 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 })
 
-// Day or night: the system's choice, unless the button was used to get the other one.
+// --- Preferences, kept by this browser and shared by its tabs
+
+$('palette').append(...['Solarized', 'Gruvbox', 'Nord', 'Dracula'].map(name => new Option(name, name.toLowerCase())))
 const systemNight = matchMedia('(prefers-color-scheme: dark)')
-const systemTheme = () => (systemNight.matches ? 'dark' : 'light')
-function showTheme() {
-  const theme = localStorage.theme ?? systemTheme()
-  document.documentElement.dataset.theme = theme
-  for (const button of document.querySelectorAll('.theme')) {
-    button.title = button.ariaLabel = theme === 'dark' ? t('Day theme') : t('Night theme')
-  }
+function showPrefs() {
+  const { theme = '', palette = '', lineNumbers, plain } = localStorage
+  document.documentElement.dataset.theme = theme || (systemNight.matches ? 'dark' : 'light')
+  document.documentElement.dataset.palette = palette
+  $('mode').value = theme
+  $('palette').value = palette
+  $('line-numbers').checked = !!lineNumbers
+  $('coloring').checked = !plain
+  $('syntax').disabled = !!plain
 }
-for (const button of document.querySelectorAll('.theme')) {
-  button.onclick = () => {
-    const other = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-    if (other === systemTheme()) delete localStorage.theme
-    else localStorage.theme = other
-    showTheme()
-  }
+const remember = (name, value) => {
+  if (value) localStorage[name] = value
+  else delete localStorage[name]
+  showPrefs()
 }
-systemNight.onchange = showTheme
-addEventListener('storage', showTheme)
-showTheme()
+$('mode').onchange = () => remember('theme', $('mode').value)
+$('palette').onchange = () => remember('palette', $('palette').value)
+$('line-numbers').onchange = () => remember('lineNumbers', $('line-numbers').checked)
+$('coloring').onchange = () => remember('plain', !$('coloring').checked)
+$('prefs').ontoggle = event => {
+  const shown = [...document.querySelectorAll('.show-prefs')].find(button => button.offsetParent)
+  if (event.newState === 'open') place($('prefs'), shown)
+}
+for (const button of document.querySelectorAll('.show-prefs')) button.title = button.ariaLabel
+systemNight.onchange = showPrefs
+addEventListener('storage', showPrefs)
+showPrefs()
+
+function place(popover, button) {
+  const box = button.getBoundingClientRect(), { offsetWidth, offsetHeight } = popover
+  popover.style.left = `${Math.max(8, box.right - offsetWidth)}px`
+  popover.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
+}
 
 const TEMPLATE = `# ${t('New Kanban')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
 const slug = location.pathname.slice(1)
@@ -112,26 +127,31 @@ function open({ format, content }, me) {
   const BOARD = 'board'
   const undoManager = new Y.UndoManager(text, { trackedOrigins: new Set([BOARD]) })
   const color = name => `var(--${name})`
+  // The language is chosen for this document, the rest for every document.
+  const SYNTAX = 'syntax:' + slug
+  const byFormat = format === 'md' ? 'markdown' : 'org'
+  $('syntax').append(...Object.entries(SYNTAXES).map(([name, { label }]) => new Option(label, name)))
+  $('syntax-row').hidden = false
+  const options = new Compartment()
+  const chosen = () => {
+    const name = localStorage[SYNTAX] in SYNTAXES ? localStorage[SYNTAX] : byFormat
+    $('syntax').value = name
+    return [localStorage.lineNumbers ? lineNumbers() : [], SYNTAXES[name].load(), localStorage.plain ? [] : coloring]
+  }
   const view = new EditorView({
     parent: $('text'),
     doc: text.toString(),
     extensions: [
       keymap.of([...yUndoManagerKeymap, ...defaultKeymap]),
+      options.of(chosen()),
       drawSelection(),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': t('Document text') }),
-      format === 'md' ? markdown() : [],
-      syntaxHighlighting(HighlightStyle.define([
-        { tag: tags.heading, fontWeight: '700' },
-        { tag: tags.strong, fontWeight: '700' },
-        { tag: tags.emphasis, fontStyle: 'italic' },
-        { tag: [tags.link, tags.url, tags.monospace], color: color('accent') },
-        { tag: [tags.processingInstruction, tags.atom], color: color('muted') },
-      ])),
       EditorView.theme({
         '&.cm-focused': { outline: 'none' },
         '.cm-scroller': { font: '14px/1.6 ui-monospace, monospace' },
         '.cm-content': { padding: '16px 0', caretColor: color('accent') },
+        '.cm-gutters': { background: 'none', color: color('muted'), border: 'none' },
         '.cm-line': { padding: '0 16px' },
         '.cm-cursor': { borderLeftColor: color('accent'), borderLeftWidth: '2px' },
         '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
@@ -149,6 +169,12 @@ function open({ format, content }, me) {
       yCollab(text, awareness, { undoManager }),
     ],
   })
+
+  $('syntax').onchange = () => remember(SYNTAX, $('syntax').value === byFormat ? '' : $('syntax').value)
+  const applyPrefs = () => view.dispatch({ effects: options.reconfigure(chosen()) })
+  // Bubbles here once each field has saved its choice.
+  $('prefs').addEventListener('change', applyPrefs)
+  addEventListener('storage', applyPrefs)
 
   // --- People and connection
 
@@ -351,12 +377,6 @@ function open({ format, content }, me) {
       effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
     })
     view.focus()
-  }
-
-  function place(popover, button) {
-    const box = button.getBoundingClientRect(), { offsetWidth, offsetHeight } = popover
-    popover.style.left = `${Math.max(8, box.right - offsetWidth)}px`
-    popover.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
   }
 
   function drawUsers() {
