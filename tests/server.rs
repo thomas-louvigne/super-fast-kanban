@@ -59,6 +59,20 @@ impl Server {
     }
 }
 
+/// Neither the names of the files nor their content reveal the secrets.
+fn assert_nothing_in_clear(dir: &Path, secrets: &[&str]) {
+    let files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap()).collect();
+    assert!(!files.is_empty());
+    for file in files {
+        let name = file.file_name().into_string().unwrap();
+        let bytes = [name.as_bytes(), &std::fs::read(file.path()).unwrap()].concat();
+        for secret in secrets {
+            let found = bytes.windows(secret.len()).any(|w| w == secret.as_bytes());
+            assert!(!found, "{secret:?} is in clear in {name}");
+        }
+    }
+}
+
 /// A replica that survives disconnections, like an editor would.
 struct Peer {
     awareness: Awareness,
@@ -147,8 +161,7 @@ async fn offline_edits_merge_even_across_a_restart() {
     server.wait_text(&slug, "A base\nB\n").await;
 
     server.stop().await;
-    let file = std::fs::read_to_string(dir.path().join(format!("{slug}.org"))).unwrap();
-    assert_eq!(file, "A base\nB\n");
+    assert_nothing_in_clear(dir.path(), &[&slug, "base"]);
 }
 
 #[tokio::test]
@@ -168,8 +181,7 @@ async fn rest_edits_are_live_and_guarded_by_etag() {
     };
     assert_eq!(put("un\ndeux 🎉\n").await.unwrap().status(), StatusCode::OK);
     peer.run_until(&mut ws, |p| p.text() == "un\ndeux 🎉\n").await;
-    let file = std::fs::read_to_string(dir.path().join(format!("{slug}.md"))).unwrap();
-    assert_eq!(file, "un\ndeux 🎉\n");
+    assert_nothing_in_clear(dir.path(), &[&slug, "deux"]);
     assert_eq!(put("écrasé").await.unwrap().status(), StatusCode::PRECONDITION_FAILED);
     assert_eq!(server.text(&slug).await, "un\ndeux 🎉\n");
 }
@@ -329,7 +341,7 @@ async fn one_client_cannot_use_up_the_server() {
     let data = dir.path().join("data");
     std::fs::create_dir(&data).unwrap();
     std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let args = ["--max-conns-per-ip=1", "--creations-per-day=2", "--max-total-bytes=3000"];
+    let args = ["--max-conns-per-ip=1", "--creations-per-day=2", "--max-total-bytes=2000"];
     let server = Server::start(&data, &args).await;
     let slug = server.create(json!({ "content": "x".repeat(2000) })).await;
     assert_eq!(std::fs::metadata(&data).unwrap().permissions().mode() & 0o077, 0);
@@ -347,7 +359,7 @@ async fn one_client_cannot_use_up_the_server() {
 
     let http = Client::new();
     let create = || http.post(server.url("/api/docs")).json(&json!({})).send();
-    // The text and its editing state are above the 3000 bytes.
+    // The document alone is above the 2000 bytes.
     assert_eq!(create().await.unwrap().status(), StatusCode::INSUFFICIENT_STORAGE);
     let rename = || http.put(server.url("/api/me")).json(&json!({ "name": "Zoé" })).send();
     assert_eq!(rename().await.unwrap().status(), StatusCode::OK);

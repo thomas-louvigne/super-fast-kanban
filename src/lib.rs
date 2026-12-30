@@ -1,6 +1,8 @@
 mod api;
 pub mod config;
+mod crypt;
 mod decode;
+mod legacy;
 mod limit;
 mod room;
 mod slug;
@@ -16,6 +18,7 @@ use axum::{
     routing::get,
 };
 use config::Config;
+use crypt::Key;
 use limit::{IpConns, IpLimiter};
 use room::Room;
 use slug::Slug;
@@ -34,6 +37,8 @@ use utoipa::{
 use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_swagger_ui::SwaggerUi;
 
+/// Each derivation of a document key takes 19 MiB and a core for a moment.
+const MAX_DERIVATIONS: usize = 4;
 const SAVE_EVERY: Duration = Duration::from_secs(2);
 /// Live editing traffic per IP: bounds what hostile clients can make the server
 /// encode, and keep in memory for slow readers.
@@ -49,6 +54,7 @@ pub struct App {
     creations: IpLimiter,
     daily: IpLimiter,
     traffic: IpLimiter,
+    derivations: Arc<Semaphore>,
     conns: Arc<Semaphore>,
     ip_conns: Arc<IpConns>,
     stopping: watch::Sender<bool>,
@@ -57,14 +63,33 @@ pub struct App {
 impl App {
     /// Returns the live document, loading it from disk if needed.
     async fn room(&self, slug: &Slug) -> anyhow::Result<Option<Arc<Room>>> {
+        if let Some(room) = live(&*self.rooms.lock().await, slug) {
+            return Ok(Some(room));
+        }
+        // Slow, so done without holding up the other documents.
+        let key = self.key(slug).await?;
+        self.load(slug, key).await
+    }
+
+    async fn key(&self, slug: &Slug) -> anyhow::Result<Key> {
+        let (permit, slug) = (self.derivations.clone().acquire_owned().await?, slug.clone());
+        let derive = move || {
+            // Held by the thread: a cancelled request does not stop it.
+            let _permit = permit;
+            Key::of_slug(&slug)
+        };
+        Ok(tokio::task::spawn_blocking(derive).await?)
+    }
+
+    async fn load(&self, slug: &Slug, key: Key) -> anyhow::Result<Option<Arc<Room>>> {
         // Held while loading so a document is never live twice.
         // shortcut: loads are serialized, use a per-slug lock if the disk gets slow.
         let mut rooms = self.rooms.lock().await;
-        if let Some(room) = rooms.get(slug).filter(|r| !r.is_broken()) {
-            return Ok(Some(room.clone()));
+        if let Some(room) = live(&rooms, slug) {
+            return Ok(Some(room));
         }
-        let (store, key, max) = (self.store.clone(), slug.clone(), self.config.max_state_bytes());
-        let loaded = tokio::task::spawn_blocking(move || Room::load(&store, &key, max)).await??;
+        let (store, name, max) = (self.store.clone(), slug.clone(), self.config.max_state_bytes());
+        let loaded = tokio::task::spawn_blocking(move || Room::load(&store, &name, key, max)).await??;
         let room = loaded.map(Arc::new);
         if let Some(room) = &room {
             rooms.insert(slug.clone(), room.clone());
@@ -87,6 +112,10 @@ impl App {
             }
         }
     }
+}
+
+fn live(rooms: &HashMap<Slug, Arc<Room>>, slug: &Slug) -> Option<Arc<Room>> {
+    rooms.get(slug).filter(|r| !r.is_broken()).cloned()
 }
 
 #[derive(OpenApi)]
@@ -153,6 +182,7 @@ pub async fn serve(
         creations: IpLimiter::new(config.creations_per_min, minute),
         daily: IpLimiter::new(config.creations_per_day, 24 * 60 * minute),
         traffic: IpLimiter::with_rate(TRAFFIC_BURST, TRAFFIC_PER_SEC),
+        derivations: Arc::new(Semaphore::new(MAX_DERIVATIONS)),
         conns: Arc::new(Semaphore::new(config.max_conns)),
         ip_conns: Default::default(),
         stopping: watch::Sender::new(false),

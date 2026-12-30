@@ -154,9 +154,15 @@ cargo run --release -- --public-url https://mysite.com --trust-proxy
 `--help` also lists the other rate, size and connection limits. Existing kanbans can still be
 edited once the cap is reached: leave some headroom on the disk.
 
-**Data.** For each document, `data/` contains the text (`.md` or `.org`) and the collaborative state (`.yrs`),
-saved every 2 seconds. The `.yrs` is authoritative: if the text was changed outside the
-server, it is copied to `.bak` and then rewritten at the next load. Merging will come later.
+**Data.** Nothing is stored in clear. Each document is one encrypted file in `data/`, saved every
+2 seconds; its name and its key are both derived from the link, which is never written to disk. Custom names
+are encrypted the same way, with each visitor's token.
+
+- **A lost link cannot be recovered**, not even by the server's administrator: keep the links that matter.
+- The server does see the text in memory while a document is open: this is not end-to-end encryption.
+- Links appear in URLs, so **turn off your reverse proxy's access log** or strip the paths from it.
+- Files from earlier versions are encrypted, and the clear ones deleted, the first time the server starts. Back up `data/`
+  first, then delete that backup: it is in clear. `.bak` copies are not converted; the log counts them.
 
 ## Built with
 

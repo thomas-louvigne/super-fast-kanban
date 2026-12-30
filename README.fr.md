@@ -154,9 +154,16 @@ cargo run --release -- --public-url https://monsite.com --trust-proxy
 `--help` donne aussi les autres limites de débit, de taille et de connexions. Les kanbans existants restent
 modifiables quand le plafond est atteint : gardez de la marge sur le disque.
 
-**Données.** Pour chaque document, `data/` contient le texte (`.md` ou `.org`) et l'état collaboratif (`.yrs`),
-enregistrés toutes les 2 secondes. Le `.yrs` fait référence : si le texte a été modifié hors du
-serveur, il est copié en `.bak` puis réécrit au chargement suivant. La fusion viendra plus tard.
+**Données.** Rien n'est stocké en clair. Chaque document est un fichier chiffré dans `data/`, enregistré toutes
+les 2 secondes ; son nom et sa clé sont dérivés du lien, qui n'est jamais écrit sur le disque. Les noms
+personnalisés sont chiffrés de la même façon, avec le jeton de chaque visiteur.
+
+- **Un lien perdu est irrécupérable**, même pour l'administrateur du serveur : gardez les liens importants.
+- Le serveur voit le texte en mémoire tant qu'un document est ouvert : ce n'est pas du chiffrement de bout en bout.
+- Les liens figurent dans les URL : **désactivez le journal d'accès de votre reverse proxy**, ou retirez-en les chemins.
+- Les fichiers des versions précédentes sont chiffrés, et les originaux en clair supprimés, au premier démarrage.
+  Sauvegardez `data/` avant, puis supprimez cette sauvegarde : elle est en clair. Les copies `.bak` ne sont pas
+  converties ; le journal en donne le nombre.
 
 ## Construit avec
 

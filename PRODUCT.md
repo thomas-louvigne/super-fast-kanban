@@ -12,7 +12,7 @@ Mixed teams. Technical members edit the text, in the web page or later from emac
 
 ## Product Purpose
 
-A collaborative kanban stored as a plain markdown file: the board and the text are two views of the same document. Success means someone who receives a link is working on the board right away, with no account and no explanation.
+A collaborative kanban written in plain markdown, encrypted on the server's disk: the board and the text are two views of the same document. Success means someone who receives a link is working on the board right away, with no account and no explanation.
 
 ## Positioning
 

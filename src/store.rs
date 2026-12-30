@@ -1,7 +1,7 @@
-//! On-disk storage: `<slug>.md` or `<slug>.org` holds the readable text and
-//! `<slug>.yrs` the collaborative state needed to merge offline edits.
+//! On-disk storage: `<id>.enc` holds the format and the collaborative state of a
+//! document, encrypted with a key derived from its link (see `crypt`).
 
-use crate::slug::Slug;
+use crate::{crypt::Key, legacy};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File, OpenOptions, Permissions},
@@ -19,22 +19,6 @@ pub enum Format {
     Org,
 }
 
-impl Format {
-    fn ext(self) -> &'static str {
-        match self {
-            Format::Md => "md",
-            Format::Org => "org",
-        }
-    }
-}
-
-pub struct Stored {
-    pub format: Format,
-    pub text: String,
-    /// Absent when only the text file exists.
-    pub state: Option<Vec<u8>>,
-}
-
 pub struct Store {
     dir: PathBuf,
     /// Bytes in the directory, kept up to date on each write.
@@ -42,92 +26,76 @@ pub struct Store {
 }
 
 impl Store {
-    pub fn open(dir: &Path) -> io::Result<Self> {
+    pub fn open(dir: &Path) -> anyhow::Result<Self> {
         fs::create_dir_all(dir)?;
-        // Links and identity tokens are secrets: keep other local accounts out.
+        // Encrypted or not, other local accounts have no business here.
         let mode = fs::metadata(dir)?.permissions().mode();
         if mode & 0o077 != 0
             && let Err(e) = fs::set_permissions(dir, Permissions::from_mode(mode & !0o077))
         {
             tracing::warn!("other accounts may read {}: {e}", dir.display());
         }
+        let store = Store { dir: dir.to_owned(), used: 0.into() };
+        legacy::encrypt(&store, dir)?;
         let mut used = 0;
         for entry in fs::read_dir(dir)? {
             used += entry?.metadata()?.len();
         }
-        Ok(Store { dir: dir.to_owned(), used: used.into() })
+        store.used.store(used, Ordering::Relaxed);
+        Ok(store)
     }
 
     pub fn used(&self) -> u64 {
         self.used.load(Ordering::Relaxed)
     }
 
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        let old = fs::metadata(path).map_or(0, |m| m.len());
-        write_atomic(path, bytes)?;
+    fn path(&self, key: &Key) -> PathBuf {
+        self.dir.join(format!("{}.enc", key.id))
+    }
+
+    /// Fails if the document already exists.
+    pub fn create(&self, key: &Key, format: Format, state: &[u8]) -> io::Result<()> {
+        let (path, bytes) = (self.path(key), seal(key, format, state)?);
+        let mut file = OpenOptions::new().write(true).create_new(true).open(&path)?;
+        if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+            let _ = fs::remove_file(&path);
+            return Err(e);
+        }
+        self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+        Ok(())
+    }
+
+    pub fn load(&self, key: &Key) -> io::Result<Option<(Format, Vec<u8>)>> {
+        let sealed = match fs::read(self.path(key)) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            other => other?,
+        };
+        let mut state = key.open(&sealed)?;
+        let format = match state.pop() {
+            Some(b'm') => Format::Md,
+            Some(b'o') => Format::Org,
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidData, "unknown format")),
+        };
+        Ok(Some((format, state)))
+    }
+
+    pub fn save(&self, key: &Key, format: Format, state: &[u8]) -> io::Result<()> {
+        let (path, bytes) = (self.path(key), seal(key, format, state)?);
+        let old = fs::metadata(&path).map_or(0, |m| m.len());
+        write_atomic(&path, &bytes)?;
         self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed);
         self.used.fetch_sub(old, Ordering::Relaxed);
         Ok(())
     }
+}
 
-    fn path(&self, slug: &Slug, ext: &str) -> PathBuf {
-        self.dir.join(format!("{slug}.{ext}"))
-    }
-
-    fn format_of(&self, slug: &Slug) -> Option<Format> {
-        [Format::Md, Format::Org]
-            .into_iter()
-            .find(|f| self.path(slug, f.ext()).exists())
-    }
-
-    /// Creates a document under a fresh slug.
-    pub fn create(&self, format: Format, text: &str) -> io::Result<Slug> {
-        loop {
-            let slug = Slug::random();
-            if self.format_of(&slug).is_some() {
-                continue;
-            }
-            let path = self.path(&slug, format.ext());
-            let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-                other => other?,
-            };
-            if let Err(e) = file.write_all(text.as_bytes()).and_then(|_| file.sync_all()) {
-                let _ = fs::remove_file(&path);
-                return Err(e);
-            }
-            self.used.fetch_add(text.len() as u64, Ordering::Relaxed);
-            return Ok(slug);
-        }
-    }
-
-    pub fn load(&self, slug: &Slug) -> io::Result<Option<Stored>> {
-        let Some(format) = self.format_of(slug) else {
-            return Ok(None);
-        };
-        let text = fs::read_to_string(self.path(slug, format.ext()))?;
-        let state = match fs::read(self.path(slug, "yrs")) {
-            Ok(bytes) => Some(bytes),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e),
-        };
-        Ok(Some(Stored { format, text, state }))
-    }
-
-    /// Writes the state first: it is the reference, the text derives from it.
-    pub fn save(&self, slug: &Slug, format: Format, state: &[u8], text: &str) -> io::Result<()> {
-        self.write(&self.path(slug, "yrs"), state)?;
-        self.write(&self.path(slug, format.ext()), text.as_bytes())
-    }
-
-    /// Keeps a copy of a text file that no longer matches the saved state.
-    pub fn backup(&self, slug: &Slug, format: Format) -> io::Result<PathBuf> {
-        let secs = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
-        let to = self.path(slug, &format!("{}.{secs}.bak", format.ext()));
-        let copied = fs::copy(self.path(slug, format.ext()), &to)?;
-        self.used.fetch_add(copied, Ordering::Relaxed);
-        Ok(to)
-    }
+/// The last byte is the format.
+fn seal(key: &Key, format: Format, state: &[u8]) -> io::Result<Vec<u8>> {
+    let format = match format {
+        Format::Md => b'm',
+        Format::Org => b'o',
+    };
+    key.seal(&[state, &[format]].concat())
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {

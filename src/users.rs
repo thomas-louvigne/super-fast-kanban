@@ -1,7 +1,8 @@
 //! Anonymous identities. A user is just a random token; the default name and
-//! color derive from it, so only custom names need to be stored.
+//! color derive from it, so only custom names need to be stored, encrypted with
+//! a key derived from the token.
 
-use crate::store::write_atomic;
+use crate::{crypt::Key, store::write_atomic};
 use rand::RngExt;
 use serde::Serialize;
 use std::{
@@ -26,8 +27,9 @@ const ADJECTIVES: [&str; 32] = [
 const COLORS: [&str; 8] = [
     "#c2410c", "#a16207", "#15803d", "#0f766e", "#0369a1", "#4338ca", "#7e22ce", "#be185d",
 ];
+pub const FILE: &str = "names.json";
 const MAX_NAME_CHARS: usize = 40;
-/// Bounds `users.json` since anyone can pick a name.
+/// Bounds the names file since anyone can pick a name.
 const MAX_CUSTOM_NAMES: usize = 100_000;
 
 /// 128-bit random token, in hexadecimal.
@@ -70,13 +72,14 @@ pub enum RenameError {
 
 pub struct Users {
     path: PathBuf,
-    names: RwLock<HashMap<String, String>>,
+    /// Encrypted names, by key id.
+    names: RwLock<HashMap<String, Vec<u8>>>,
     save: tokio::sync::Mutex<()>,
 }
 
 impl Users {
     pub fn open(dir: &Path) -> anyhow::Result<Self> {
-        let path = dir.join("users.json");
+        let path = dir.join(FILE);
         let names = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes)?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => HashMap::new(),
@@ -86,7 +89,9 @@ impl Users {
     }
 
     pub fn get(&self, token: &Token) -> User {
-        let custom = self.names.read().unwrap().get(token.as_str()).cloned();
+        let key = Key::of_token(token);
+        let sealed = self.names.read().unwrap().get(&key.id).cloned();
+        let custom = sealed.and_then(|s| String::from_utf8(key.open(&s).ok()?).ok());
         User {
             name: custom.unwrap_or_else(|| {
                 format!("{} {}", ADJECTIVES[token.byte(1) % 32], ANIMALS[token.byte(0) % 32])
@@ -103,9 +108,11 @@ impl Users {
         {
             return Err(RenameError::Invalid);
         }
+        let key = Key::of_token(token);
+        let sealed = key.seal(name.as_bytes()).map_err(RenameError::Io)?;
         let _saving = self.save.lock().await;
         let mut names = self.names.read().unwrap().clone();
-        names.insert(token.as_str().to_owned(), name.to_owned());
+        names.insert(key.id, sealed);
         if names.len() > MAX_CUSTOM_NAMES {
             return Err(RenameError::Full);
         }
@@ -130,5 +137,7 @@ mod tests {
         assert!(matches!(users.rename(&token, &"x".repeat(41)).await, Err(RenameError::Invalid)));
         users.rename(&token, " Zoé ").await.unwrap();
         assert_eq!(Users::open(dir.path()).unwrap().get(&token).name, "Zoé");
+        let file = std::fs::read_to_string(dir.path().join(FILE)).unwrap();
+        assert!(!file.contains(token.as_str()) && !file.contains("Zo"));
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::{
     App,
-    room::{Room, RoomError},
+    room::{self, Room, RoomError},
     slug::Slug,
     store::Format,
     users::{RenameError, Token, User},
@@ -243,12 +243,17 @@ pub async fn create_doc(
     }
     let ip = client_ip(&app, &headers, peer);
     app.creations.check(ip).and_then(|_| app.daily.check(ip)).map_err(ApiError::too_many)?;
-    let store = app.store.clone();
-    let slug = tokio::task::spawn_blocking(move || store.create(new.format, &new.content))
-        .await
-        .map_err(ApiError::internal)?
-        .map_err(ApiError::internal)?;
-    let room = find(&app, slug.as_str()).await?;
+    let slug = Slug::random();
+    let key = app.key(&slug).await.map_err(ApiError::internal)?;
+    let (store, file_key) = (app.store.clone(), key.clone());
+    tokio::task::spawn_blocking(move || {
+        store.create(&file_key, new.format, &room::state_of(&new.content))
+    })
+    .await
+    .map_err(ApiError::internal)?
+    .map_err(ApiError::internal)?;
+    let room = app.load(&slug, key).await.map_err(ApiError::internal)?;
+    let room = room.ok_or_else(|| ApiError::internal("the new document is missing"))?;
     doc_response(&app, &room, StatusCode::CREATED)
 }
 

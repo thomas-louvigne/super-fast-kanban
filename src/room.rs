@@ -1,9 +1,10 @@
 //! A live document shared by its connected clients.
 
 use crate::{
+    crypt::Key,
     decode,
     slug::Slug,
-    store::{Format, Store, Stored},
+    store::{Format, Store},
     users::User,
 };
 use axum::body::Bytes;
@@ -65,6 +66,7 @@ struct Inner {
 pub struct Room {
     pub slug: Slug,
     pub format: Format,
+    key: Key,
     inner: Mutex<Inner>,
     tx: broadcast::Sender<Broadcast>,
     dirty: Arc<AtomicBool>,
@@ -73,34 +75,18 @@ pub struct Room {
 }
 
 impl Room {
-    /// Blocking: reads and possibly writes the disk.
-    pub fn load(store: &Store, slug: &Slug, max_state: usize) -> anyhow::Result<Option<Self>> {
-        let Some(Stored { format, text: file_text, state }) = store.load(slug)? else {
+    /// Blocking: reads the disk.
+    pub fn load(
+        store: &Store,
+        slug: &Slug,
+        key: Key,
+        max_state: usize,
+    ) -> anyhow::Result<Option<Self>> {
+        let Some((format, state)) = store.load(&key)? else {
             return Ok(None);
         };
-        let doc = Doc::with_options(Options {
-            offset_kind: OffsetKind::Utf16,
-            ..Options::default()
-        });
-        let text = doc.get_or_insert_text(TEXT_NAME);
-        let mut txn = doc.transact_mut();
-        match &state {
-            Some(state) => txn.apply_update(Update::decode_v1(state)?)?,
-            None => replace_text(&text, &mut txn, &file_text),
-        }
-        drop(txn);
-
-        let (encoded, current) = snapshot(&doc, &text);
-        if state.is_none() {
-            // Save now: importing the text twice would duplicate it for clients
-            // which already synced the first import.
-            store.save(slug, format, &encoded, &current)?;
-        } else if current != file_text {
-            // shortcut: outside edits are backed up, not merged, until the disk watcher exists.
-            let copy = store.backup(slug, format)?;
-            tracing::warn!("text file differs from its state, copied to {}", copy.display());
-            store.save(slug, format, &encoded, &current)?;
-        }
+        let (doc, text) = new_doc();
+        doc.transact_mut().apply_update(Update::decode_v1(&state)?)?;
 
         let (tx, _) = broadcast::channel(256);
         let dirty = Arc::new(AtomicBool::new(false));
@@ -120,7 +106,8 @@ impl Room {
         Ok(Some(Room {
             slug: slug.clone(),
             format,
-            inner: Mutex::new(Inner { doc, text, presences: HashMap::new(), size: encoded.len() }),
+            key,
+            inner: Mutex::new(Inner { doc, text, presences: HashMap::new(), size: state.len() }),
             tx,
             dirty,
             saving: Default::default(),
@@ -194,7 +181,7 @@ impl Room {
         let mut inner = self.lock()?;
         // Pure deletions always pass, otherwise a full document could not be trimmed.
         if !update.state_vector().is_empty() && inner.size + bytes.len() > self.max_state {
-            inner.size = snapshot(&inner.doc, &inner.text).0.len();
+            inner.size = encode(&inner.doc).len();
             if inner.size + bytes.len() > self.max_state {
                 return Err(RoomError::TooLarge);
             }
@@ -279,7 +266,7 @@ impl Room {
             return Err(RoomError::Conflict);
         }
         if inner.size + new.len() > self.max_state {
-            inner.size = snapshot(&inner.doc, &inner.text).0.len();
+            inner.size = encode(&inner.doc).len();
             if inner.size + new.len() > self.max_state && new.len() > current.len() {
                 return Err(RoomError::TooLarge);
             }
@@ -300,13 +287,13 @@ impl Room {
             }
             let room = self.clone();
             let saved = tokio::task::spawn_blocking(move || {
-                let (state, text) = {
+                let state = {
                     let mut inner = room.lock().map_err(|e| anyhow::anyhow!("{e:?}"))?;
-                    let snap = snapshot(&inner.doc, &inner.text);
-                    inner.size = snap.0.len();
-                    snap
+                    let state = encode(&inner.doc);
+                    inner.size = state.len();
+                    state
                 };
-                anyhow::Ok(store.save(&room.slug, room.format, &state, &text)?)
+                anyhow::Ok(store.save(&room.key, room.format, &state)?)
             })
             .await
             .map_err(anyhow::Error::from)
@@ -320,9 +307,28 @@ impl Room {
     }
 }
 
-fn snapshot(doc: &Doc, text: &TextRef) -> (Vec<u8>, String) {
-    let txn = doc.transact();
-    (txn.encode_state_as_update_v1(&StateVector::default()), text.get_string(&txn))
+fn new_doc() -> (Doc, TextRef) {
+    let doc = Doc::with_options(Options { offset_kind: OffsetKind::Utf16, ..Options::default() });
+    let text = doc.get_or_insert_text(TEXT_NAME);
+    (doc, text)
+}
+
+fn encode(doc: &Doc) -> Vec<u8> {
+    doc.transact().encode_state_as_update_v1(&StateVector::default())
+}
+
+/// The state of a new document. To be saved at once: importing a text twice would
+/// duplicate it for clients which already synced the first import.
+pub fn state_of(content: &str) -> Vec<u8> {
+    let (doc, text) = new_doc();
+    text.insert(&mut doc.transact_mut(), 0, content);
+    encode(&doc)
+}
+
+pub fn text_of(state: &[u8]) -> anyhow::Result<String> {
+    let (doc, text) = new_doc();
+    doc.transact_mut().apply_update(Update::decode_v1(state)?)?;
+    Ok(text.get_string(&doc.transact()))
 }
 
 fn entry(clock: u32, state: Option<Arc<str>>) -> AwarenessUpdateEntry {
@@ -413,33 +419,12 @@ mod tests {
         ];
         for old in samples {
             for new in samples {
-                let doc = Doc::with_options(Options {
-                    offset_kind: OffsetKind::Utf16,
-                    ..Options::default()
-                });
-                let text = doc.get_or_insert_text(TEXT_NAME);
+                let (doc, text) = new_doc();
                 let mut txn = doc.transact_mut();
                 replace_text(&text, &mut txn, old);
                 replace_text(&text, &mut txn, new);
                 assert_eq!(text.get_string(&txn), new, "from {old:?}");
             }
         }
-    }
-
-    #[test]
-    fn outside_edit_is_backed_up() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path()).unwrap();
-        let slug = store.create(Format::Org, "* TODO a\n").unwrap();
-        Room::load(&store, &slug, 1 << 20).unwrap().unwrap();
-        std::fs::write(dir.path().join(format!("{slug}.org")), "edited").unwrap();
-        let room = Room::load(&store, &slug, 1 << 20).unwrap().unwrap();
-        assert_eq!(room.text().unwrap(), "* TODO a\n");
-        let backup = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .find(|p| p.extension().is_some_and(|e| e == "bak"))
-            .unwrap();
-        assert_eq!(std::fs::read_to_string(backup).unwrap(), "edited");
     }
 }

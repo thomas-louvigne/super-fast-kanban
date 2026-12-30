@@ -20,7 +20,7 @@
 ** DONE Assigner une carte, avec complétion des noms
 ** DONE Corriger les problèmes prioritaires de la critique d'interface
 ** TODO Traiter les constats mineurs de la critique (.impeccable/critique)
-** TODO Fusionner les modifications de fichiers faites hors du serveur
+** DONE Chiffrer les fichiers sur le disque
 ** TODO Afficher le kanban des fichiers org-mode
 ** DONE Client web : édition du markdown et affichage du kanban
 ** TODO Programme local JSON-RPC pour les éditeurs
