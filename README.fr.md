@@ -44,7 +44,7 @@ d'un document existant.
 - Glissez une carte pour la déplacer, double-cliquez pour l'ouvrir.
 - Glissez une colonne par son titre pour changer l'ordre, ou passez par son menu « … ».
 - Le menu « … » permet d'ajouter des sous-tâches, d'assigner la carte (<kbd>Tab</kbd> complète le nom) ou de la supprimer.
-- **Utilisateurs** liste les personnes du kanban, avec celles en ligne et leur nombre de cartes.
+- L'icône à côté de votre nom, ou **Utilisateurs** dans le menu des préférences, liste les personnes du kanban, avec celles en ligne et leur nombre de cartes.
 
 <img src="docs/images/mobile.png" width="300" alt="Le même kanban sur un écran de téléphone">
 
@@ -101,7 +101,7 @@ curl localhost:3000/abc1-def2-ghi3    # le texte du kanban
 
 ### Assistants IA
 
-Le bouton **Donner le kanban à une IA** copie le lien et l'adresse du mode d'emploi, `/llms.txt`, à coller dans un
+**Donner le kanban à une IA**, dans le menu des préférences, copie le lien et l'adresse du mode d'emploi, `/llms.txt`, à coller dans un
 assistant capable de lancer des commandes ou d'envoyer des requêtes, comme Claude Code. L'IA obtient le même accès
 que toute personne qui a le lien, et le contenu du kanban est envoyé à son fournisseur.
 

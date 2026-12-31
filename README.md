@@ -44,7 +44,7 @@ existing document.
 - Drag a card to move it, double-click it to open it.
 - Drag a column by its title to reorder it, or use its "…" menu.
 - The "…" menu lets you add subtasks, assign the card (<kbd>Tab</kbd> completes the name) or delete it.
-- **Users** lists the people on the kanban, showing who is online and how many cards each one has.
+- The people icon next to your name, or **Users** in the preferences menu, lists the people on the kanban, showing who is online and how many cards each one has.
 
 <img src="docs/images/mobile.png" width="300" alt="The same kanban on a phone screen">
 
@@ -101,7 +101,7 @@ curl localhost:3000/abc1-def2-ghi3    # the kanban's text
 
 ### AI assistants
 
-The **Give the kanban to an AI** button copies the link and the address of the instructions, `/llms.txt`, to
+**Give the kanban to an AI**, in the preferences menu, copies the link and the address of the instructions, `/llms.txt`, to
 paste into an assistant that can run commands or send requests, such as Claude Code. The AI gets the same access as
 anyone who has the link, and the kanban's content is sent to its provider.
 

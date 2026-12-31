@@ -98,7 +98,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 
 [data-theme=light] { color-scheme: light; }
 [data-theme=dark] { color-scheme: dark; }
-.show-prefs { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+.show-prefs, #users-icon { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
 #home .show-prefs { position: absolute; top: 16px; right: 24px; }
 
 #app {
@@ -128,7 +128,9 @@ header {
 #people li { display: flex; align-items: center; gap: 6px; max-width: 16ch; white-space: nowrap; }
 #people span { overflow: hidden; text-overflow: ellipsis; }
 #people i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-#name { width: 21ch; }
+#me { display: flex; align-items: center; gap: 8px; }
+#me label { color: var(--muted); font-size: .87rem; white-space: nowrap; }
+#name { width: 21ch; min-width: 0; }
 #views { display: flex; gap: 4px; }
 #views [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
@@ -158,7 +160,8 @@ header {
 .column.drop-before { box-shadow: -8px 0 0 -5px var(--accent); }
 .column.drop-end { box-shadow: 8px 0 0 -5px var(--accent); }
 .column h2 span { flex: none; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.cards { min-height: 40px; padding: 0 0 8px; list-style: none; border-radius: 6px; }
+/* Height of one single-line card, so "Add a card" lines up between empty and one-card columns. */
+.cards { min-height: 63px; padding: 0 0 8px; list-style: none; border-radius: 6px; }
 .cards.drop-end { box-shadow: 0 2px 0 var(--accent); }
 .card {
   display: grid;
@@ -249,6 +252,7 @@ header {
   color: inherit;
   box-shadow: 0 6px 20px rgb(0 0 0 / .2);
 }
+#actions { margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 #prefs label { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; padding: 4px 8px; }
 #prefs input { width: 18px; height: 18px; }
 #users ul { padding: 4px 8px; list-style: none; }
@@ -256,8 +260,8 @@ header {
 #users i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 #users span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #users small { flex: none; color: var(--muted); font-size: .8rem; }
-#menu button { display: block; width: 100%; padding: 8px 10px; border-color: transparent; text-align: left; overflow-wrap: anywhere; }
-#menu button:hover, #menu button:focus { background: var(--ground); }
+#menu button, #actions button { display: block; width: 100%; padding: 8px 10px; border-color: transparent; text-align: left; overflow-wrap: anywhere; }
+#menu button:hover, #menu button:focus, #actions button:hover, #actions button:focus { background: var(--ground); }
 
 #toast {
   position: fixed;

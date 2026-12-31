@@ -62,7 +62,7 @@ function place(popover, button) {
   popover.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - offsetHeight - 8))}px`
 }
 
-const TEMPLATE = `# ${t('New Kanban')}\n\n## ${t('To do')}\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')}\n\n## ${t('Done')}\n`
+const TEMPLATE = `# ${t('New Kanban')}\n\n## ${t('To do')} 📋\n\n- [ ] ${t('First card')}\n\n## ${t('In progress')} 🚀\n\n## ${t('Done')} 🥳\n`
 const slug = location.pathname.slice(1)
 
 async function create(content) {
@@ -291,6 +291,9 @@ function open({ format, content }, me) {
       flash(t('Cannot copy here: copy the address from your browser'))
     }
   }
+  $('actions').hidden = false
+  // Capture: the menu closes, and gives the focus back, before the button acts.
+  $('actions').addEventListener('click', () => $('prefs').hidePopover(), true)
   $('share').onclick = () => copy(location.href, t('Link copied'))
   $('share-ai').onclick = () => copy(
     // Not `location.href`, which may carry the user's identity token.
@@ -412,10 +415,23 @@ function open({ format, content }, me) {
       return el('li', {}, dot, el('span', { textContent: name }), el('small', { textContent: facts.filter(Boolean).join(' · ') }))
     })))
   }
+  let leaving
+  $('show-users').onclick = () => $('users').showPopover()
   $('users').ontoggle = event => {
     if (event.newState !== 'open') return
+    clearTimeout(leaving)
     drawUsers()
-    place($('users'), $('show-users'))
+    place($('users'), $('users-icon'))
+  }
+  // With a mouse, hovering the icon is enough. The delay lets the pointer cross the gap to the list.
+  for (const node of [$('users-icon'), $('users')]) {
+    node.onpointerenter = event => {
+      clearTimeout(leaving)
+      if (event.pointerType === 'mouse' && !document.querySelector(':popover-open')) $('users').showPopover()
+    }
+    node.onpointerleave = event => {
+      if (event.pointerType === 'mouse') leaving = setTimeout(() => $('users').hidePopover(), 200)
+    }
   }
 
   /** One menu for the whole page, filled when it opens. */
