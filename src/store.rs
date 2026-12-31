@@ -9,7 +9,12 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, SystemTime},
 };
+
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+/// Unused documents are deleted after 6 months, unless they ask for less.
+const RETENTION: Duration = DAY.saturating_mul(183);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -86,6 +91,37 @@ impl Store {
         self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed);
         self.used.fetch_sub(old, Ordering::Relaxed);
         Ok(())
+    }
+
+    /// Records that a document is in use. The server cannot read the settings of a
+    /// closed document, so a shorter retention is an older modification date.
+    pub fn touch(&self, key: &Key, months: Option<&str>) -> io::Result<()> {
+        let kept = match months {
+            Some("1") => DAY * 31,
+            Some("3") => DAY * 92,
+            _ => RETENTION,
+        };
+        let file = OpenOptions::new().write(true).open(self.path(key))?;
+        file.set_modified(SystemTime::now() - (RETENTION - kept))
+    }
+
+    /// Deletes the documents unused for too long. Live ones must be touched first.
+    pub fn delete_unused(&self) -> io::Result<usize> {
+        let mut deleted = 0;
+        for entry in fs::read_dir(&self.dir)? {
+            let entry = entry?;
+            if entry.path().extension().is_none_or(|ext| ext != "enc") {
+                continue;
+            }
+            let meta = entry.metadata()?;
+            // A date in the future is an error, not an age.
+            if meta.modified()?.elapsed().is_ok_and(|age| age > RETENTION) {
+                fs::remove_file(entry.path())?;
+                self.used.fetch_sub(meta.len(), Ordering::Relaxed);
+                deleted += 1;
+            }
+        }
+        Ok(deleted)
     }
 }
 

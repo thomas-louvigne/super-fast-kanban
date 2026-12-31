@@ -28,11 +28,32 @@
     <button>Open</button>
   </form>
   <nav>
+    <a href="/why">Why Super Fast Kanban?</a>
     <a href="https://github.com/thomas-louvigne/super-fast-kanban/blob/main/docs/ide.md">Use it in your IDE</a>
     <a href="/swagger">Swagger / API</a>
     <a href="https://github.com/thomas-louvigne/super-fast-kanban">GitHub</a>
   </nav>
   <button class="show-prefs" popovertarget="prefs" aria-label="Preferences"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5h6M12.5 4.5h2M1.5 11.5h2M8.5 11.5h6"/><circle cx="10" cy="4.5" r="2"/><circle cx="6" cy="11.5" r="2"/></svg></button>
+</main>
+<main id="why" hidden>
+  <a href="/">Super-Fast-Kanban</a>
+  <h1>Why Super Fast Kanban?</h1>
+  <h2>The conversation comes first</h2>
+  <p>The Agile Manifesto puts individuals and interactions before processes and tools. Yet in many teams, Jira has become the center of the work.</p>
+  <h2>A ticket is not a specification</h2>
+  <p>Jira tickets have turned into small specifications. Everything is written down in advance, so the people who need the work and the people who do it no longer talk to each other.</p>
+  <h2>AI speeds up development</h2>
+  <p>When code gets written faster, long tickets and heavy workflows slow the team down even more. The kanban has to keep up.</p>
+  <h2>Made for the people who do the work</h2>
+  <p>Jira was not designed for developers, nor for the business. It was designed for managers who are only go-betweens, and whom a team can do without.</p>
+  <h2>No account, just a link</h2>
+  <p>Signing in is slow and complicated for many consultants, who depend on the accounts each client gives them. Here, you open a link and start working.</p>
+  <h2>Developers and AI love markdown</h2>
+  <p>Your kanban is a markdown file. Edit it on the board, as text, or give it to an AI: there is nothing to export.</p>
+  <nav>
+    <a class="primary" href="/">Create a kanban</a>
+    <a href="https://ifuckinghatejira.com/">What other people think of Jira</a>
+  </nav>
 </main>
 <div id="app" data-view="board" hidden>
   <header>
@@ -69,6 +90,9 @@
   <label><span>Line numbers</span> <input id="line-numbers" type="checkbox"></label>
   <label><span>Syntax highlighting</span> <input id="coloring" type="checkbox"></label>
   <label id="syntax-row" hidden><span>Language of this text</span> <select id="syntax"></select></label>
+  <label id="months-row" hidden><span>Delete for everyone if unused for</span>
+    <select id="months"><option value="">6 months</option><option value="3">3 months</option><option value="1">1 month</option></select>
+  </label>
 </div>
 <noscript>super-fast-kanban needs JavaScript. AI assistants and scripts: read /llms.txt to read and edit this document without it.</noscript>
 </body>

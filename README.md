@@ -123,6 +123,8 @@ To write a client in Rust, or a plugin for your IDE: [docs/ide.md](docs/ide.md) 
 - **Presence**: the server adds `user.name` and `user.color` if the client does not provide them.
 - **People on the kanban**: the shared `Y.Map` `people` (name → color) records who has opened it, outside
   the text. The interface suggests these names when assigning a card.
+- **Deletion**: `months` in the shared `Y.Map` `settings`, `"1"` or `"3"`, replaces the 6 months an unused document
+  is kept.
 
 ### Changing the web client
 
@@ -165,6 +167,8 @@ edited once the cap is reached: leave some headroom on the disk.
 2 seconds; its name and its key are both derived from the link, which is never written to disk. Custom names
 are encrypted the same way, with each visitor's token.
 
+- **A document nobody opens for 6 months is deleted for good.** Its preferences menu can shorten this to 3 months or
+  1 month, for everyone who has the link. Opening it, even without editing, starts the delay again.
 - **A lost link cannot be recovered**, not even by the server's administrator: keep the links that matter.
 - The server does see the text in memory while a document is open: this is not end-to-end encryption.
 - Links appear in URLs, so **turn off your reverse proxy's access log** or strip the paths from it.

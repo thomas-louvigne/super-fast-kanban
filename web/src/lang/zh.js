@@ -18,9 +18,33 @@ export default {
   'Line numbers': '行号',
   'Syntax highlighting': '语法高亮',
   'Language of this text': '此文本的语言',
+  'Delete for everyone if unused for': '闲置多久后为所有人删除',
+  '6 months': '6 个月',
+  '3 months': '3 个月',
+  '1 month': '1 个月',
   'Use it in your IDE': '在 IDE 中使用',
   'Swagger / API': 'Swagger / API',
   'GitHub': 'GitHub',
+  'Why Super Fast Kanban?': '为什么选择 Super Fast Kanban？',
+  'The conversation comes first': '沟通先于工具',
+  'The Agile Manifesto puts individuals and interactions before processes and tools. Yet in many teams, Jira has become the center of the work.':
+    '《敏捷宣言》主张个体和互动高于流程和工具。然而在许多团队里，Jira 却成了工作的中心。',
+  'A ticket is not a specification': '工单不是需求规格书',
+  'Jira tickets have turned into small specifications. Everything is written down in advance, so the people who need the work and the people who do it no longer talk to each other.':
+    'Jira 工单已经变成了小型需求规格书。一切都事先写好，业务方和执行者便不再当面交流。',
+  'AI speeds up development': 'AI 加快了开发速度',
+  'When code gets written faster, long tickets and heavy workflows slow the team down even more. The kanban has to keep up.':
+    '代码写得越快，冗长的工单和繁重的流程就越拖累团队。看板必须跟上节奏。',
+  'Made for the people who do the work': '为真正做事的人而设计',
+  'Jira was not designed for developers, nor for the business. It was designed for managers who are only go-betweens, and whom a team can do without.':
+    'Jira 既不是为开发者设计的，也不是为业务方设计的，而是为那些只充当中间人、团队完全可以不需要的管理者设计的。',
+  'No account, just a link': '无需账号，只要一个链接',
+  'Signing in is slow and complicated for many consultants, who depend on the accounts each client gives them. Here, you open a link and start working.':
+    '对许多顾问来说，登录既麻烦又复杂，因为他们依赖每个客户提供的账号。在这里，打开链接就能开始工作。',
+  'Developers and AI love markdown': '开发者和 AI 都喜欢 markdown',
+  'Your kanban is a markdown file. Edit it on the board, as text, or give it to an AI: there is nothing to export.':
+    '您的看板就是一个 markdown 文件。可以在看板上编辑、以文本编辑，或交给 AI：无需导出任何内容。',
+  'What other people think of Jira': '其他人怎么看 Jira',
   'This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.':
     '这不是看板或 markdown 文件的链接。链接以 abc1-def2-ghi3 这样的代码结尾。',
   'People online': '在线成员',

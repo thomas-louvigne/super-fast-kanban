@@ -97,7 +97,10 @@ function home(message) {
 }
 
 if (!slug) home()
-else {
+else if (slug === 'why') {
+  document.title = t('Why Super Fast Kanban?')
+  $('why').hidden = false
+} else {
   try {
     const [doc, me] = await Promise.all([fetch('/api/docs/' + slug), fetch('/api/me')])
     if (doc.status === 404) {
@@ -175,6 +178,17 @@ function open({ format, content }, me) {
   // Bubbles here once each field has saved its choice.
   $('prefs').addEventListener('change', applyPrefs)
   addEventListener('storage', applyPrefs)
+
+  // Shared by everyone: the server reads it to know when to delete the document.
+  const settings = doc.getMap('settings')
+  const showMonths = () => {
+    const months = settings.get('months')
+    $('months').value = ['1', '3'].includes(months) ? months : ''
+  }
+  $('months').onchange = () => settings.set('months', $('months').value)
+  settings.observe(showMonths)
+  showMonths()
+  $('months-row').hidden = false
 
   // --- People and connection
 

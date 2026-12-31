@@ -19,7 +19,7 @@ use std::{
 };
 use tokio::sync::broadcast;
 use yrs::{
-    ClientID, Doc, GetString, OffsetKind, Options, ReadTxn, StateVector, Text, TextRef, Transact,
+    ClientID, Doc, GetString, Map, OffsetKind, Options, ReadTxn, StateVector, Text, TextRef, Transact,
     TransactionMut, Update,
     sync::{AwarenessUpdate, Message, SyncMessage, awareness::AwarenessUpdateEntry},
     updates::{decoder::Decode, encoder::Encode},
@@ -27,6 +27,9 @@ use yrs::{
 
 /// Name of the shared `Y.Text` clients must edit.
 pub const TEXT_NAME: &str = "content";
+/// Name of the shared `Y.Map` of settings. Its `months`, "1" or "3", shortens the
+/// time an unused document is kept.
+const SETTINGS_NAME: &str = "settings";
 const MAX_PRESENCES: usize = 1024;
 const MAX_PRESENCES_PER_CONN: usize = 8;
 const MAX_PRESENCE_BYTES: usize = 4 * 1024;
@@ -278,6 +281,17 @@ impl Room {
         Ok(())
     }
 
+    /// Postpones the deletion of the document. Blocking: writes to the disk.
+    pub fn touch(&self, store: &Store) {
+        let Ok(inner) = self.lock() else { return };
+        let settings = inner.doc.get_or_insert_map(SETTINGS_NAME);
+        let txn = inner.doc.transact();
+        let months = settings.get(&txn, "months").map(|months| months.to_string(&txn));
+        if let Err(e) = store.touch(&self.key, months.as_deref()) {
+            tracing::error!("cannot postpone the deletion of a document: {e}");
+        }
+    }
+
     /// Writes pending changes to disk. Runs as its own task so that a cancelled
     /// request cannot leave two writers on the same file.
     pub async fn persist(self: Arc<Self>, store: Arc<Store>) -> anyhow::Result<()> {
@@ -294,7 +308,9 @@ impl Room {
                     inner.size = state.len();
                     state
                 };
-                anyhow::Ok(store.save(&room.key, room.format, &state)?)
+                store.save(&room.key, room.format, &state)?;
+                room.touch(&store);
+                anyhow::Ok(())
             })
             .await
             .map_err(anyhow::Error::from)

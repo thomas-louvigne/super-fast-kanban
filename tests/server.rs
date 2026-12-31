@@ -7,7 +7,7 @@ use std::{path::Path, time::Duration};
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle, time::timeout};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message as Frame};
 use yrs::{
-    Doc, GetString, ReadTxn, StateVector, Text, TextRef, Transact, Update,
+    Doc, GetString, Map, ReadTxn, StateVector, Text, TextRef, Transact, Update,
     sync::{Awareness, Message, SyncMessage},
     updates::{decoder::Decode, encoder::Encode},
 };
@@ -297,12 +297,69 @@ async fn browsers_get_the_web_client() {
     let server = Server::start(dir.path(), &[]).await;
     let slug = server.create(json!({"content": "brut"})).await;
     let get = |path: &str| Client::new().get(server.url(path)).header("accept", "text/html").send();
-    for (path, status) in [("/", 200), (&*format!("/{slug}"), 200), ("/zzzz-zzzz-zzzz", 404)] {
+    for (path, status) in [("/", 200), ("/why", 200), (&*format!("/{slug}"), 200), ("/zzzz-zzzz-zzzz", 404)] {
         let res = get(path).await.unwrap();
         assert_eq!(res.status(), status, "{path}");
         assert!(res.text().await.unwrap().contains("/assets/app.js"));
     }
     assert_eq!(server.text(&slug).await, "brut");
+}
+
+#[tokio::test]
+async fn unused_documents_are_deleted_after_their_delay() {
+    let day = Duration::from_secs(24 * 60 * 60);
+    let dir = tempfile::tempdir().unwrap();
+    let docs = || -> Vec<_> {
+        let paths = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().path());
+        paths.filter(|p| p.extension().is_some_and(|e| e == "enc")).collect()
+    };
+    let days = |path: &Path| path.metadata().unwrap().modified().unwrap().elapsed().unwrap().as_secs() / day.as_secs();
+    let age = |path: &Path, days: u32| {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(std::time::SystemTime::now() - day * days).unwrap();
+    };
+
+    let server = Server::start(dir.path(), &[]).await;
+    let slug = server.create(json!({"content": "a"})).await;
+    let file = docs().remove(0);
+    assert_eq!(days(&file), 0);
+    // One month instead of six: 152 days are already spent.
+    let mut peer = Peer::new();
+    let settings = peer.awareness.doc().get_or_insert_map("settings");
+    settings.insert(&mut peer.awareness.doc().transact_mut(), "months", "1");
+    let mut ws = peer.connect(&server, &slug).await;
+    peer.run_until(&mut ws, |p| p.text() == "a").await;
+    timeout(Duration::from_secs(5), async {
+        while days(&file) != 152 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
+    server.stop().await;
+
+    // Reading is enough to start the delay again.
+    age(&file, 182);
+    let server = Server::start(dir.path(), &[]).await;
+    assert_eq!(server.text(&slug).await, "a");
+    assert_eq!(days(&file), 152);
+    server.stop().await;
+
+    age(&file, 184);
+    let names = dir.path().join("names.json");
+    std::fs::write(&names, "{}").unwrap();
+    age(&names, 184);
+    let server = Server::start(dir.path(), &[]).await;
+    timeout(Duration::from_secs(5), async {
+        while file.exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let gone = reqwest::get(server.url(&format!("/api/docs/{slug}"))).await.unwrap();
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    assert!(names.exists());
 }
 
 #[tokio::test]

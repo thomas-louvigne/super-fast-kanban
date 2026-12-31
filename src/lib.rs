@@ -40,6 +40,7 @@ use utoipa_swagger_ui::SwaggerUi;
 /// Each derivation of a document key takes 19 MiB and a core for a moment.
 const MAX_DERIVATIONS: usize = 4;
 const SAVE_EVERY: Duration = Duration::from_secs(2);
+const DELETE_UNUSED_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// Live editing traffic per IP: bounds what hostile clients can make the server
 /// encode, and keep in memory for slow readers.
 const TRAFFIC_BURST: f64 = 64.0 * 1024.0 * 1024.0;
@@ -89,7 +90,15 @@ impl App {
             return Ok(Some(room));
         }
         let (store, name, max) = (self.store.clone(), slug.clone(), self.config.max_state_bytes());
-        let loaded = tokio::task::spawn_blocking(move || Room::load(&store, &name, key, max)).await??;
+        let loaded = tokio::task::spawn_blocking(move || {
+            let room = Room::load(&store, &name, key, max)?;
+            // Opening a document counts as using it.
+            if let Some(room) = &room {
+                room.touch(&store);
+            }
+            anyhow::Ok(room)
+        })
+        .await??;
         let room = loaded.map(Arc::new);
         if let Some(room) = &room {
             rooms.insert(slug.clone(), room.clone());
@@ -110,6 +119,21 @@ impl App {
             if let Err(e) = room.persist(self.store.clone()).await {
                 tracing::error!("cannot save a document: {e:#}");
             }
+        }
+    }
+
+    async fn delete_unused(&self) {
+        // Held meanwhile so that no document is opened while being deleted.
+        let rooms = self.rooms.lock().await;
+        let (store, live) = (self.store.clone(), rooms.values().cloned().collect::<Vec<_>>());
+        let deleted = tokio::task::spawn_blocking(move || {
+            live.iter().for_each(|room| room.touch(&store));
+            store.delete_unused()
+        });
+        match deleted.await.map_err(anyhow::Error::from).and_then(|r| Ok(r?)) {
+            Ok(0) => {}
+            Ok(n) => tracing::info!("deleted {n} unused documents"),
+            Err(e) => tracing::error!("cannot delete unused documents: {e:#}"),
         }
     }
 }
@@ -152,6 +176,7 @@ fn router(app: Arc<App>) -> axum::Router {
     };
     router
         .route("/", get(api::page))
+        .route("/why", get(api::page))
         .route("/llms.txt", get(api::llms))
         .route("/assets/app.js", get(|| asset("text/javascript", include_str!("../web/dist/app.js"))))
         .route("/assets/style.css", get(|| asset("text/css", include_str!("../web/style.css"))))
@@ -198,6 +223,15 @@ pub async fn serve(
             }
         }
     });
+    let cleaner = tokio::spawn({
+        let app = app.clone();
+        async move {
+            loop {
+                app.delete_unused().await;
+                tokio::time::sleep(DELETE_UNUSED_EVERY).await;
+            }
+        }
+    });
     let service = router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
     let stopping = app.clone();
     let served = axum::serve(listener, service)
@@ -207,6 +241,7 @@ pub async fn serve(
         })
         .await;
     saver.abort();
+    cleaner.abort();
     app.save_all().await;
     Ok(served?)
 }

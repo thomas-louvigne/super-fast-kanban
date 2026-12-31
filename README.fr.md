@@ -123,6 +123,8 @@ Pour écrire un client en Rust, ou un plugin pour votre IDE : [docs/ide.md](docs
 - **Présence** : le serveur ajoute `user.name` et `user.color` si le client ne les fournit pas.
 - **Personnes du kanban** : la `Y.Map` partagée `people` (nom → couleur) retient qui l'a ouvert, hors du
   texte. L'interface propose ces noms pour assigner une carte.
+- **Suppression** : `months` dans la `Y.Map` partagée `settings`, `"1"` ou `"3"`, remplace les 6 mois pendant
+  lesquels un document inutilisé est conservé.
 
 ### Modifier le client web
 
@@ -165,6 +167,8 @@ modifiables quand le plafond est atteint : gardez de la marge sur le disque.
 les 2 secondes ; son nom et sa clé sont dérivés du lien, qui n'est jamais écrit sur le disque. Les noms
 personnalisés sont chiffrés de la même façon, avec le jeton de chaque visiteur.
 
+- **Un document que personne n'ouvre pendant 6 mois est supprimé définitivement.** Ses préférences permettent de
+  réduire ce délai à 3 mois ou 1 mois, pour tous ceux qui ont le lien. L'ouvrir, même sans le modifier, relance le délai.
 - **Un lien perdu est irrécupérable**, même pour l'administrateur du serveur : gardez les liens importants.
 - Le serveur voit le texte en mémoire tant qu'un document est ouvert : ce n'est pas du chiffrement de bout en bout.
 - Les liens figurent dans les URL : **désactivez le journal d'accès de votre reverse proxy**, ou retirez-en les chemins.

@@ -18,9 +18,33 @@ export default {
   'Line numbers': 'Zeilennummern',
   'Syntax highlighting': 'Syntaxhervorhebung',
   'Language of this text': 'Sprache dieses Textes',
+  'Delete for everyone if unused for': 'Für alle löschen, wenn ungenutzt seit',
+  '6 months': '6 Monaten',
+  '3 months': '3 Monaten',
+  '1 month': '1 Monat',
   'Use it in your IDE': 'In Ihrer IDE verwenden',
   'Swagger / API': 'Swagger / API',
   'GitHub': 'GitHub',
+  'Why Super Fast Kanban?': 'Warum Super Fast Kanban?',
+  'The conversation comes first': 'Das Gespräch kommt zuerst',
+  'The Agile Manifesto puts individuals and interactions before processes and tools. Yet in many teams, Jira has become the center of the work.':
+    'Das Agile Manifest stellt Individuen und Interaktionen über Prozesse und Werkzeuge. Trotzdem ist Jira in vielen Teams zum Mittelpunkt der Arbeit geworden.',
+  'A ticket is not a specification': 'Ein Ticket ist kein Lastenheft',
+  'Jira tickets have turned into small specifications. Everything is written down in advance, so the people who need the work and the people who do it no longer talk to each other.':
+    'Jira-Tickets sind zu kleinen Lastenheften geworden. Alles wird vorab aufgeschrieben, und so sprechen Fachbereich und Umsetzende nicht mehr miteinander.',
+  'AI speeds up development': 'KI beschleunigt die Entwicklung',
+  'When code gets written faster, long tickets and heavy workflows slow the team down even more. The kanban has to keep up.':
+    'Wenn Code schneller entsteht, bremsen lange Tickets und schwerfällige Abläufe das Team noch mehr. Das Kanban muss mithalten.',
+  'Made for the people who do the work': 'Für die Menschen, die die Arbeit machen',
+  'Jira was not designed for developers, nor for the business. It was designed for managers who are only go-betweens, and whom a team can do without.':
+    'Jira wurde weder für Entwickler noch für den Fachbereich konzipiert, sondern für Manager, die nur Vermittler sind und auf die ein Team verzichten kann.',
+  'No account, just a link': 'Kein Konto, nur ein Link',
+  'Signing in is slow and complicated for many consultants, who depend on the accounts each client gives them. Here, you open a link and start working.':
+    'Die Anmeldung ist für viele Berater mühsam und kompliziert, denn sie sind auf die Konten ihrer Kunden angewiesen. Hier öffnen Sie einen Link und legen los.',
+  'Developers and AI love markdown': 'Entwickler und KI lieben Markdown',
+  'Your kanban is a markdown file. Edit it on the board, as text, or give it to an AI: there is nothing to export.':
+    'Ihr Kanban ist eine Markdown-Datei. Bearbeiten Sie es auf dem Board, als Text, oder geben Sie es einer KI: Es gibt nichts zu exportieren.',
+  'What other people think of Jira': 'Was andere über Jira denken',
   'This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.':
     'Das ist kein Link zu einem Kanban oder einer Markdown-Datei. Er endet mit einem Code wie abc1-def2-ghi3.',
   'People online': 'Personen online',
