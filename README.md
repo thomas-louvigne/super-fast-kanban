@@ -22,7 +22,9 @@ Create a kanban and send its link: everyone edits it live, from the board or fro
 > Anyone who has a kanban's link can read it **and edit it**. The project is young: keep a backup of
 > anything that matters.
 
-## Getting started
+## Try it on your computer
+
+To put it online for your team, see [Install it on a server](#install-it-on-a-server).
 
 You need [Rust](https://rustup.rs) 1.89 or later. Node is not required.
 
@@ -142,13 +144,105 @@ cargo test
 cd tests/compat && npm install && npm test   # real y-websocket client, server already running (45 s)
 ```
 
-## Hosting
+## Install it on a server
 
-Put a TLS reverse proxy in front of the server, then run:
+You need a server, and a domain name pointing to it (a DNS `A` record with its IP address). Ports 80 and 443 must be
+reachable from the internet: the HTTPS certificate is obtained and renewed automatically.
+
+| Your situation | Method |
+|---|---|
+| You already use Docker, or want the quickest way | [A. Docker](#a-docker) |
+| A new Debian 13 server, to secure and share between several applications | [B. Debian without Docker](#b-debian-without-docker) |
+| You already have a web server (nginx, Caddy…) | [C. Behind your own web server](#c-behind-your-own-web-server) |
+
+### A. Docker
+
+**On the server**, with git and Docker installed and nothing else using ports 80 and 443:
 
 ```sh
-cargo run --release -- --public-url https://mysite.com --trust-proxy
+git clone https://github.com/thomas-louvigne/super-fast-kanban.git
+cd super-fast-kanban
+echo "DOMAIN=kanban.example.com" > .env    # your domain
+docker compose up -d --build               # the first build takes a few minutes
 ```
+
+Open `https://kanban.example.com`: it's ready. If it isn't, look at `docker compose logs`.
+
+- **Update**: `git pull && docker compose up -d --build`
+- **Back up**: `docker compose cp kanban:/data ./backup`, then copy that folder to another machine.
+- **Change a setting**: add it under `environment` in `compose.yml`, then run `docker compose up -d`.
+
+> [!CAUTION]
+> `docker compose down -v` deletes every kanban. Without `-v`, they are kept.
+
+### B. Debian without Docker
+
+Everything is run **from your computer**, with git and SSH. You then deploy with `git push`: the server compiles the
+new version and installs it.
+
+1. Check that you can log in with an SSH key, not a password. If you can't, run `ssh-copy-id debian@SERVER`.
+
+   ```sh
+   ssh debian@SERVER
+   ```
+
+   If your host gave you another user, such as `root`, use it instead of `debian` everywhere.
+
+2. Get the code:
+
+   ```sh
+   git clone https://github.com/thomas-louvigne/super-fast-kanban.git
+   cd super-fast-kanban
+   ```
+
+3. Secure the server, once. This refuses SSH passwords, closes every port but SSH and web, installs the
+   [Caddy](https://caddyserver.com) web server and turns on automatic security updates, which may restart the server
+   at 4 a.m.
+
+   ```sh
+   ssh debian@SERVER sudo bash -s < deploy/setup.sh
+   ```
+
+   Before closing your session, check that you can open another one.
+
+4. Prepare deployment by git, once, with your domain:
+
+   ```sh
+   ssh debian@SERVER sudo bash -s kanban.example.com < deploy/git-setup.sh
+   git remote add vps debian@SERVER:/srv/git/super-fast-kanban.git
+   ```
+
+5. Deploy:
+
+   ```sh
+   git push vps main
+   ```
+
+   The first time takes several minutes. It ends with `https://kanban.example.com is up to date.` The HTTPS certificate
+   may take a few more seconds.
+
+If the new version does not compile or does not start, the push is refused and the previous version stays online. For
+any other problem, look at `ssh debian@SERVER sudo journalctl -u super-fast-kanban -u caddy`.
+
+- **Update**: `git pull`, then `git push vps main`.
+- **Back up**: `ssh debian@SERVER sudo tar -C /var/lib/private -cz super-fast-kanban > backup.tar.gz`
+- **Change a setting**: add an `Environment=` line to `deploy/super-fast-kanban.service`, commit, then
+  `git push vps main`.
+- **Add another application**: make it listen on another port of `127.0.0.1`, and describe its domain in a new
+  `/etc/caddy/sites/*.caddy` file.
+
+### C. Behind your own web server
+
+Build with `cargo build --release`, then run `target/release/super-fast-kanban` as a service:
+
+```sh
+super-fast-kanban --data-dir /var/lib/super-fast-kanban --public-url https://kanban.example.com --trust-proxy
+```
+
+It listens on `127.0.0.1:3000`. Your web server must handle HTTPS, let WebSockets through and add the visitor's
+address to `X-Forwarded-For`.
+
+### Settings
 
 | Option | Variable | Default | Purpose |
 |---|---|---|---|

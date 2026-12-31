@@ -1,0 +1,31 @@
+# The kanban behind Caddy, which obtains the HTTPS certificate:
+#   DOMAIN=kanban.example.com docker compose up -d --build
+services:
+  kanban:
+    build: .
+    image: super-fast-kanban
+    restart: unless-stopped
+    environment:
+      FK_PUBLIC_URL: https://${DOMAIN:?set DOMAIN to the address of the kanban}
+      # Safe because only Caddy can reach this container: do not publish its port.
+      FK_TRUST_PROXY: "true"
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+
+  caddy:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile.compose:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

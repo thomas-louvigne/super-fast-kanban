@@ -1,0 +1,9 @@
+# DOMAIN is replaced by install.sh.
+DOMAIN {
+	encode zstd gzip
+	header Strict-Transport-Security max-age=31536000
+	reverse_proxy 127.0.0.1:3000 {
+		# Requests wait while the application restarts.
+		lb_try_duration 5s
+	}
+}

@@ -1,0 +1,22 @@
+# Used by compose.yml.
+{
+	# Links to documents are secrets: keep addresses out of the logs.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security max-age=31536000
+	reverse_proxy kanban:3000 {
+		# Requests wait while the application restarts.
+		lb_try_duration 5s
+	}
+}

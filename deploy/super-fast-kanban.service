@@ -1,0 +1,46 @@
+# DOMAIN is replaced by install.sh.
+[Unit]
+Description=super-fast-kanban
+After=network.target
+# Keeps trying, however many times it stops.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/super-fast-kanban
+Environment=FK_BIND=127.0.0.1:3000
+Environment=FK_DATA_DIR=/var/lib/super-fast-kanban
+Environment=FK_PUBLIC_URL=https://DOMAIN
+Environment=FK_TRUST_PROXY=true
+Restart=always
+RestartSec=1
+LimitNOFILE=8192
+MemoryMax=1G
+
+# A user of its own, which can write to its data only.
+DynamicUser=yes
+StateDirectory=super-fast-kanban
+StateDirectoryMode=0700
+UMask=0077
+# It only talks to Caddy, never to the internet.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target
