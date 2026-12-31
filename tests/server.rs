@@ -187,6 +187,32 @@ async fn rest_edits_are_live_and_guarded_by_etag() {
 }
 
 #[tokio::test]
+async fn a_passage_can_be_replaced_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(dir.path(), &["--max-doc-bytes=100"]).await;
+    let slug = server.create(json!({"content": "- [ ] été 🎉\n- [ ] b\n"})).await;
+    let mut peer = Peer::new();
+    let mut ws = peer.connect(&server, &slug).await;
+    peer.run_until(&mut ws, |p| !p.text().is_empty()).await;
+
+    let patch = async |slug: &str, old: &str, new: &str| {
+        let url = server.url(&format!("/api/docs/{slug}"));
+        let body = json!({"old": old, "new": new});
+        Client::new().patch(url).json(&body).send().await.unwrap().status()
+    };
+    assert_eq!(patch(&slug, "[ ] b", "[x] b").await, StatusCode::NO_CONTENT);
+    peer.run_until(&mut ws, |p| p.text() == "- [ ] été 🎉\n- [x] b\n").await;
+    assert_eq!(patch(&slug, "[ ] b", "[x] b").await, StatusCode::CONFLICT);
+    assert_eq!(patch(&slug, "- [", "").await, StatusCode::CONFLICT);
+    assert_eq!(patch(&slug, "b", &"x".repeat(100)).await, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(patch("zzzz-zzzz-zzzz", "b", "c").await, StatusCode::NOT_FOUND);
+    assert_eq!(server.text(&slug).await, "- [ ] été 🎉\n- [x] b\n");
+
+    let guide = server.text("llms.txt").await;
+    assert!(guide.contains("/api/docs/SLUG") && !guide.contains("{base}"));
+}
+
+#[tokio::test]
 async fn presence_is_named_by_the_server_and_cleared_on_disconnect() {
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(dir.path(), &[]).await;

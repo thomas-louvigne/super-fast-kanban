@@ -269,14 +269,20 @@ function open({ format, content }, me) {
   provider.on('status', status)
   $('status').textContent = t('Connecting…')
 
-  $('share').onclick = async () => {
+  const copy = async (what, done) => {
     try {
-      await navigator.clipboard.writeText(location.href)
-      flash(t('Link copied'))
+      await navigator.clipboard.writeText(what)
+      flash(done)
     } catch {
       flash(t('Cannot copy here: copy the address from your browser'))
     }
   }
+  $('share').onclick = () => copy(location.href, t('Link copied'))
+  $('share-ai').onclick = () => copy(
+    // Not `location.href`, which may carry the user's identity token.
+    `${t('Read {} first: it explains how to read and edit this kanban.', location.origin + '/llms.txt')}\n${location.origin}/${slug}`,
+    t('Instructions copied. Paste them into your AI: it will be able to read and edit the kanban.'),
+  )
 
   const show = name => {
     $('app').dataset.view = name

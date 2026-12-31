@@ -93,8 +93,15 @@ curl localhost:3000/abc1-def2-ghi3    # le texte du kanban
 |---|---|
 | `POST /api/docs` | créer un document |
 | `GET`, `PUT /api/docs/{slug}` | lire, remplacer le texte (`If-Match` évite d'écraser une version plus récente) |
+| `PATCH /api/docs/{slug}` | remplacer un passage : `{"old": "…", "new": "…"}` |
 | `GET`, `PUT /api/me` | son identité, changer de nom |
 | `GET /{slug}` | page web dans un navigateur, texte brut avec `curl`, session temps réel en WebSocket |
+
+### Assistants IA
+
+Le bouton **Donner le kanban à une IA** copie le lien et l'adresse du mode d'emploi, `/llms.txt`, à coller dans un
+assistant capable de lancer des commandes ou d'envoyer des requêtes, comme Claude Code. L'IA obtient le même accès
+que toute personne qui a le lien, et le contenu du kanban est envoyé à son fournisseur.
 
 ### Éditer en temps réel
 

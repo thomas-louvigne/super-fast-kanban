@@ -93,8 +93,15 @@ curl localhost:3000/abc1-def2-ghi3    # the kanban's text
 |---|---|
 | `POST /api/docs` | create a document |
 | `GET`, `PUT /api/docs/{slug}` | read or replace the text (`If-Match` avoids overwriting a newer version) |
+| `PATCH /api/docs/{slug}` | replace one passage: `{"old": "…", "new": "…"}` |
 | `GET`, `PUT /api/me` | your identity, change your name |
 | `GET /{slug}` | web page in a browser, plain text with `curl`, real-time session over WebSocket |
+
+### AI assistants
+
+The **Give the kanban to an AI** button copies the link and the address of the instructions, `/llms.txt`, to
+paste into an assistant that can run commands or send requests, such as Claude Code. The AI gets the same access as
+anyone who has the link, and the kanban's content is sent to its provider.
 
 ### Real-time editing
 

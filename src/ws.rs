@@ -145,7 +145,10 @@ fn close_code(e: RoomError) -> u16 {
     match e {
         RoomError::TooLarge => TOO_LARGE,
         RoomError::Broken => TRY_AGAIN,
-        RoomError::BadUpdate | RoomError::Conflict => BAD_DATA,
+        RoomError::BadUpdate
+        | RoomError::Conflict
+        | RoomError::Missing
+        | RoomError::Ambiguous => BAD_DATA,
     }
 }
 

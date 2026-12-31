@@ -67,6 +67,13 @@ impl From<RoomError> for ApiError {
             RoomError::Conflict => {
                 Self::new(StatusCode::PRECONDITION_FAILED, "the document changed since that ETag")
             }
+            RoomError::Missing => {
+                Self::new(StatusCode::CONFLICT, "`old` is not in the text, read it again")
+            }
+            RoomError::Ambiguous => Self::new(
+                StatusCode::CONFLICT,
+                "`old` is in the text several times, add neighbouring lines to it",
+            ),
             RoomError::TooLarge => Self::new(StatusCode::PAYLOAD_TOO_LARGE, "document too large"),
             RoomError::Broken | RoomError::BadUpdate => Self::internal(e),
         }
@@ -181,6 +188,15 @@ pub struct NewDoc {
 #[derive(Deserialize, ToSchema)]
 pub struct DocContent {
     content: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct Passage {
+    /// Exact passage to replace, present only once in the text.
+    #[schema(example = "- [ ] first card")]
+    old: String,
+    #[schema(example = "- [x] first card")]
+    new: String,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -301,11 +317,54 @@ pub async fn put_doc(
     }
     let room = find(&app, &slug).await?;
     let if_match = headers.get(header::IF_MATCH);
-    room.set_text(&doc.content, |current| {
-        if_match.is_none_or(|tag| tag == "*" || *tag == *etag(current))
+    room.edit(|current| {
+        if if_match.is_none_or(|tag| tag == "*" || *tag == *etag(current)) {
+            Ok(doc.content)
+        } else {
+            Err(RoomError::Conflict)
+        }
     })?;
     room.clone().persist(app.store.clone()).await.map_err(ApiError::internal)?;
     doc_response(&app, &room, StatusCode::OK)
+}
+
+/// Replace one passage of a document
+///
+/// The rest of the text is left alone, so newer edits cannot be overwritten.
+/// Nothing changes unless `old` is in the text exactly once.
+#[utoipa::path(patch, path = "/api/docs/{slug}", tag = "documents", request_body = Passage,
+    params(("slug" = String, Path, example = "abc1-def2-ghi3")),
+    responses(
+        (status = 204, description = "Replaced"),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody, description = "`old` is missing, or present several times"),
+        (status = 413, body = ErrorBody, description = "Content too large"),
+        (status = 429, body = ErrorBody, description = "Too many requests, see Retry-After"),
+    ))]
+pub async fn patch_doc(
+    State(app): State<Arc<App>>,
+    Path(slug): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(Passage { old, new }): Json<Passage>,
+) -> Result<StatusCode, ApiError> {
+    let room = find(&app, &slug).await?;
+    // The whole document is compared and saved, however small the passage.
+    let cost = room.text()?.len() + new.len();
+    let wait = app.traffic.charge(client_ip(&app, &headers, peer), cost);
+    if !wait.is_zero() {
+        return Err(ApiError::too_many(wait));
+    }
+    room.edit(|current| {
+        let text = room::replace_passage(current, &old, &new)?;
+        // Live editing can exceed the limit: still let such a text shrink.
+        if text.len() > app.config.max_doc_bytes && text.len() > current.len() {
+            return Err(RoomError::TooLarge);
+        }
+        Ok(text)
+    })?;
+    room.clone().persist(app.store.clone()).await.map_err(ApiError::internal)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Get your identity, creating it if needed
@@ -342,6 +401,11 @@ pub async fn put_me(
         RenameError::Io(e) => ApiError::internal(e),
     })?;
     Ok((id.cookie(&app), Json(Me { token: id.token.as_str().into(), user })).into_response())
+}
+
+/// How to read and edit a document, for AI assistants.
+pub async fn llms(State(app): State<Arc<App>>) -> String {
+    include_str!("../web/llms.txt").replace("{base}", &app.config.base_url())
 }
 
 /// The web client; it finds out by itself which document to open.

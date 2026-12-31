@@ -30,6 +30,7 @@ export default {
   'Cards: {}': '卡片：{}',
   'Name changed': '名字已更改',
   'Copy link': '复制链接',
+  'Give the kanban to an AI': '将看板交给 AI',
   'View': '视图',
   'Kanban': '看板',
   'Text': '文本',
@@ -54,6 +55,10 @@ export default {
   'Offline: your changes will be sent when you reconnect': '离线：重新连接后会发送你的更改',
   'Connecting…': '正在连接…',
   'Link copied': '链接已复制',
+  'Read {} first: it explains how to read and edit this kanban.':
+    '请先阅读 {}，其中说明了如何读取和编辑此看板。',
+  'Instructions copied. Paste them into your AI: it will be able to read and edit the kanban.':
+    '说明已复制。粘贴给你的 AI 后，它就能读取和编辑此看板。',
   'Cannot copy here: copy the address from your browser': '此处无法复制，请从浏览器地址栏复制链接',
   'Untitled': '无标题',
   'Done: {}': '完成：{}',

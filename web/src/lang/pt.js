@@ -30,6 +30,7 @@ export default {
   'Cards: {}': 'Cartões: {}',
   'Name changed': 'Nome alterado',
   'Copy link': 'Copiar link',
+  'Give the kanban to an AI': 'Dar o kanban a uma IA',
   'View': 'Exibição',
   'Kanban': 'Kanban',
   'Text': 'Texto',
@@ -61,6 +62,10 @@ export default {
     'Offline: suas alterações serão enviadas quando a conexão voltar',
   'Connecting…': 'Conectando…',
   'Link copied': 'Link copiado',
+  'Read {} first: it explains how to read and edit this kanban.':
+    'Leia primeiro {}: explica como ler e editar este kanban.',
+  'Instructions copied. Paste them into your AI: it will be able to read and edit the kanban.':
+    'Instruções copiadas. Cole-as na sua IA: ela poderá ler e editar o kanban.',
   'Cannot copy here: copy the address from your browser':
     'Não é possível copiar aqui: copie o endereço do navegador',
   'Untitled': 'Sem título',

@@ -143,7 +143,7 @@ async fn asset(mime: &'static str, body: &'static str) -> impl IntoResponse {
 fn router(app: Arc<App>) -> axum::Router {
     let (router, openapi) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(api::create_doc))
-        .routes(routes!(api::get_doc, api::put_doc))
+        .routes(routes!(api::get_doc, api::put_doc, api::patch_doc))
         .routes(routes!(api::get_me, api::put_me))
         .routes(routes!(api::open_doc))
         .split_for_parts();
@@ -152,6 +152,7 @@ fn router(app: Arc<App>) -> axum::Router {
     };
     router
         .route("/", get(api::page))
+        .route("/llms.txt", get(api::llms))
         .route("/assets/app.js", get(|| asset("text/javascript", include_str!("../web/dist/app.js"))))
         .route("/assets/style.css", get(|| asset("text/css", include_str!("../web/style.css"))))
         .route("/assets/logo.svg", get(|| asset("image/svg+xml", include_str!("../web/logo.svg"))))

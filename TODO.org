@@ -26,4 +26,6 @@
 ** TODO Programme local JSON-RPC pour les éditeurs
 ** TODO Plugin emacs
 ** TODO Plugin vim / neovim
+** DONE Donner le kanban à une IA : modification d'un passage et mode d'emploi
+** TODO Serveur MCP pour les IA sans terminal
 ** TODO Historique des versions

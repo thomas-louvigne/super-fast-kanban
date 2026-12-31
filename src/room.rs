@@ -39,6 +39,10 @@ pub enum RoomError {
     TooLarge,
     /// The text changed since the version the caller based its edit on.
     Conflict,
+    /// The passage to replace is not in the text.
+    Missing,
+    /// The passage to replace is in the text several times.
+    Ambiguous,
 }
 
 #[derive(Clone)]
@@ -253,18 +257,15 @@ impl Room {
         Ok(inner.text.get_string(&inner.doc.transact()))
     }
 
-    /// Replaces the text, touching only what differs so that cursors and
-    /// concurrent edits elsewhere are preserved.
-    pub fn set_text(
+    /// Replaces the text by what `change` makes of it, touching only what differs
+    /// so that cursors and concurrent edits elsewhere are preserved.
+    pub fn edit(
         &self,
-        new: &str,
-        precondition: impl FnOnce(&str) -> bool,
+        change: impl FnOnce(&str) -> Result<String, RoomError>,
     ) -> Result<(), RoomError> {
         let mut inner = self.lock()?;
         let current = inner.text.get_string(&inner.doc.transact());
-        if !precondition(&current) {
-            return Err(RoomError::Conflict);
-        }
+        let new = change(&current)?;
         if inner.size + new.len() > self.max_state {
             inner.size = encode(&inner.doc).len();
             if inner.size + new.len() > self.max_state && new.len() > current.len() {
@@ -273,7 +274,7 @@ impl Room {
         }
         inner.size += new.len();
         let Inner { doc, text, .. } = &*inner;
-        replace_text(text, &mut doc.transact_mut(), new);
+        replace_text(text, &mut doc.transact_mut(), &new);
         Ok(())
     }
 
@@ -329,6 +330,16 @@ pub fn text_of(state: &[u8]) -> anyhow::Result<String> {
     let (doc, text) = new_doc();
     doc.transact_mut().apply_update(Update::decode_v1(state)?)?;
     Ok(text.get_string(&doc.transact()))
+}
+
+/// Replaces the only occurrence of `old`.
+pub fn replace_passage(text: &str, old: &str, new: &str) -> Result<String, RoomError> {
+    let at = text.find(old).ok_or(RoomError::Missing)?;
+    // Unlike `matches`, also sees occurrences that overlap.
+    if text.rfind(old) != Some(at) {
+        return Err(RoomError::Ambiguous);
+    }
+    Ok([&text[..at], new, &text[at + old.len()..]].concat())
 }
 
 fn entry(clock: u32, state: Option<Arc<str>>) -> AwarenessUpdateEntry {
@@ -410,6 +421,15 @@ fn replace_hunk(text: &TextRef, txn: &mut TransactionMut, pos: u32, old: &str, n
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_unambiguous_passage_is_replaced() {
+        assert_eq!(replace_passage("é 🎉 b", "🎉", "").unwrap(), "é  b");
+        assert_eq!(replace_passage("a", "b", "c"), Err(RoomError::Missing));
+        assert_eq!(replace_passage("aaa", "aa", "c"), Err(RoomError::Ambiguous));
+        assert_eq!(replace_passage("a", "", "c"), Err(RoomError::Ambiguous));
+        assert_eq!(replace_passage("", "", "c").unwrap(), "c");
+    }
 
     #[test]
     fn replace_text_handles_unicode_and_moves() {
