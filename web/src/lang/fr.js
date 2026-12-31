@@ -27,24 +27,37 @@ export default {
   'GitHub': 'GitHub',
   'Why Super Fast Kanban?': 'Pourquoi Super Fast Kanban ?',
   'The conversation comes first': 'La relation avant l’outil',
-  'The Agile Manifesto puts individuals and interactions before processes and tools. Yet in many teams, Jira has become the center of the work.':
-    'Le Manifeste agile place les individus et leurs interactions avant les processus et les outils. Pourtant, dans beaucoup d’équipes, Jira est devenu l’outil central.',
+  '“Individuals and interactions over processes and tools”':
+    '« Les individus et leurs interactions plus que les processus et les outils »',
+  'This is the first value of the Agile Manifesto. Yet in many teams, Jira has become the central, indispensable, omnipresent tool.':
+    'C’est la première valeur du Manifeste agile. Pourtant, dans beaucoup d’équipes, Jira est devenu l’outil central, indispensable, omniprésent.',
   'A ticket is not a specification': 'Un ticket n’est pas un cahier des charges',
-  'Jira tickets have turned into small specifications. Everything is written down in advance, so the people who need the work and the people who do it no longer talk to each other.':
-    'Les tickets Jira sont devenus de mini-cahiers des charges. Tout est écrit d’avance, alors le métier et ceux qui réalisent ne se parlent plus de vive voix.',
+  'Jira tickets have turned into small specifications. Everything is described, specified and boxed in ahead of time. We are a long way from the story, invented by Kent Beck and made popular by eXtreme Programming.':
+    'Les tickets Jira sont devenus de mini-cahiers des charges. Tout est décrit, spécifié, encadré d’avance. On est loin du concept de story, inventé par Kent Beck et popularisé avec l’eXtreme Programming.',
+  'These specifications keep developers from thinking for themselves, making suggestions and being creative. In the end, over-specification dumbs developers down: it turns engineers into code monkeys.':
+    'Ces spécifications empêchent le développeur de penser par lui-même, de proposer et d’être créatif. Au final, la sur-spécification abêtit le développeur en le faisant passer d’ingénieur à pisseur de code.',
+  'Super Fast Kanban wants short, no-frills descriptions, to split the work into small tasks and get the business and tech people talking to each other.':
+    'Super Fast Kanban veut des descriptions courtes et sans fioritures, pour découper le travail en petites tâches et favoriser le dialogue oral entre le métier et la tech.',
+  'Jira is a heavy machine':
+    'Jira est une usine à gaz',
+  'Jira is a heavy, complex program, coded in the 2000s on a promise it never kept: tracking the lead time of an entire company. Super Fast Kanban wants to be the exact opposite.':
+    'Jira est un programme lourd et complexe, codé dans les années 2000 sur une promesse jamais tenue : pouvoir surveiller le lead time de toute une entreprise. Super Fast Kanban veut être tout l’inverse.',
+  'Like many others': 'Comme bien d’autres',
+  ', we hate Jira.': ', nous détestons Jira.',
   'AI speeds up development': 'L’IA accélère le développement',
   'When code gets written faster, long tickets and heavy workflows slow the team down even more. The kanban has to keep up.':
     'Quand le code s’écrit plus vite, les longs tickets et les processus lourds freinent encore plus l’équipe. Le kanban doit suivre le rythme.',
-  'Made for the people who do the work': 'Fait pour ceux qui font le travail',
   'Jira was not designed for developers, nor for the business. It was designed for managers who are only go-betweens, and whom a team can do without.':
     'Jira n’est pensé ni pour les développeurs, ni pour le métier. Il est pensé pour des managers qui ne sont que des intermédiaires, et dont une équipe peut se passer.',
   'No account, just a link': 'Pas de compte, juste un lien',
   'Signing in is slow and complicated for many consultants, who depend on the accounts each client gives them. Here, you open a link and start working.':
     'Se connecter est lourd et complexe pour bon nombre de consultants, qui dépendent des comptes que leur donne chaque client. Ici, vous ouvrez un lien et vous travaillez.',
+  'What about security?': 'Et la sécurité ?',
+  'People will say that Super Fast Kanban is not secure. Our answer: if you need to put dangerous or secret things in Jira, especially in its SaaS version, then you have understood nothing about security.':
+    'On reprochera à Super Fast Kanban de ne pas être sécurisé. Nous répondrons que si vous devez mettre des choses dangereuses ou secrètes dans Jira, surtout dans sa version SaaS, alors c’est que vous n’avez rien compris à la sécurité.',
   'Developers and AI love markdown': 'Les développeurs et l’IA adorent le markdown',
   'Your kanban is a markdown file. Edit it on the board, as text, or give it to an AI: there is nothing to export.':
     'Votre kanban est un fichier markdown. Modifiez-le sur le tableau, en texte, ou donnez-le à une IA : il n’y a rien à exporter.',
-  'What other people think of Jira': 'Ce que d’autres pensent de Jira',
   'This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.':
     'Ce n’est pas un lien de kanban ou de fichier markdown. Il se termine par un code comme abc1-def2-ghi3.',
   'People online': 'Personnes connectées',

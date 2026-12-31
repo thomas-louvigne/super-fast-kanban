@@ -27,24 +27,37 @@ export default {
   'GitHub': 'GitHub',
   'Why Super Fast Kanban?': '为什么选择 Super Fast Kanban？',
   'The conversation comes first': '沟通先于工具',
-  'The Agile Manifesto puts individuals and interactions before processes and tools. Yet in many teams, Jira has become the center of the work.':
-    '《敏捷宣言》主张个体和互动高于流程和工具。然而在许多团队里，Jira 却成了工作的中心。',
+  '“Individuals and interactions over processes and tools”':
+    '“个体和互动高于流程和工具”',
+  'This is the first value of the Agile Manifesto. Yet in many teams, Jira has become the central, indispensable, omnipresent tool.':
+    '这是《敏捷宣言》的第一条价值观。然而在许多团队里，Jira 却成了核心的、不可或缺的、无处不在的工具。',
   'A ticket is not a specification': '工单不是需求规格书',
-  'Jira tickets have turned into small specifications. Everything is written down in advance, so the people who need the work and the people who do it no longer talk to each other.':
-    'Jira 工单已经变成了小型需求规格书。一切都事先写好，业务方和执行者便不再当面交流。',
+  'Jira tickets have turned into small specifications. Everything is described, specified and boxed in ahead of time. We are a long way from the story, invented by Kent Beck and made popular by eXtreme Programming.':
+    'Jira 工单已经变成了小型需求规格书。一切都事先描述好、规定好、框定好。这与 Kent Beck 提出、并随极限编程（eXtreme Programming）普及的“故事”（story）概念相去甚远。',
+  'These specifications keep developers from thinking for themselves, making suggestions and being creative. In the end, over-specification dumbs developers down: it turns engineers into code monkeys.':
+    '这些规格让开发者无法独立思考、提出建议、发挥创意。最终，过度规格化使开发者变得迟钝：从工程师沦为码农。',
+  'Super Fast Kanban wants short, no-frills descriptions, to split the work into small tasks and get the business and tech people talking to each other.':
+    'Super Fast Kanban 提倡简短、朴实的描述，以便把工作拆成小任务，并促进业务方与技术人员当面交流。',
+  'Jira is a heavy machine':
+    'Jira 是个笨重的庞然大物',
+  'Jira is a heavy, complex program, coded in the 2000s on a promise it never kept: tracking the lead time of an entire company. Super Fast Kanban wants to be the exact opposite.':
+    'Jira 是一款笨重而复杂的程序，诞生于 2000 年代，建立在一个从未兑现的承诺之上：监控整个企业的交付周期（lead time）。Super Fast Kanban 想做的恰恰相反。',
+  'Like many others': '和许多人一样',
+  ', we hate Jira.': '，我们讨厌 Jira。',
   'AI speeds up development': 'AI 加快了开发速度',
   'When code gets written faster, long tickets and heavy workflows slow the team down even more. The kanban has to keep up.':
     '代码写得越快，冗长的工单和繁重的流程就越拖累团队。看板必须跟上节奏。',
-  'Made for the people who do the work': '为真正做事的人而设计',
   'Jira was not designed for developers, nor for the business. It was designed for managers who are only go-betweens, and whom a team can do without.':
     'Jira 既不是为开发者设计的，也不是为业务方设计的，而是为那些只充当中间人、团队完全可以不需要的管理者设计的。',
   'No account, just a link': '无需账号，只要一个链接',
   'Signing in is slow and complicated for many consultants, who depend on the accounts each client gives them. Here, you open a link and start working.':
     '对许多顾问来说，登录既麻烦又复杂，因为他们依赖每个客户提供的账号。在这里，打开链接就能开始工作。',
+  'What about security?': '那安全性呢？',
+  'People will say that Super Fast Kanban is not secure. Our answer: if you need to put dangerous or secret things in Jira, especially in its SaaS version, then you have understood nothing about security.':
+    '有人会指责 Super Fast Kanban 不安全。我们的回答是：如果您非要把危险或机密的内容放进 Jira，尤其是它的 SaaS 版本，那说明您根本不懂安全。',
   'Developers and AI love markdown': '开发者和 AI 都喜欢 markdown',
   'Your kanban is a markdown file. Edit it on the board, as text, or give it to an AI: there is nothing to export.':
     '您的看板就是一个 markdown 文件。可以在看板上编辑、以文本编辑，或交给 AI：无需导出任何内容。',
-  'What other people think of Jira': '其他人怎么看 Jira',
   'This is not a kanban or markdown file link. It ends with a code such as abc1-def2-ghi3.':
     '这不是看板或 markdown 文件的链接。链接以 abc1-def2-ghi3 这样的代码结尾。',
   'People online': '在线成员',
